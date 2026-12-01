@@ -30,6 +30,14 @@ Read [README](./README.md) for setup and [CONTRIBUTING](./CONTRIBUTING.md) for c
 - Changes to publishing, downloading, deletion or authorization must check
   that the required audit trail is preserved.
 
+## Downstream customizations
+
+- Keep each downstream customization in a separate file where practical. If it
+  spans multiple files, keep its main implementation separate and limit changes
+  to upstream files to the imports, registration, or calls needed to integrate it.
+  When removing existing behavior, edit the affected upstream files directly
+  where needed. This keeps future upstream merges easier to review.
+
 ## Backend essentials
 
 - Controllers handle transport and trusted identity extraction; application
