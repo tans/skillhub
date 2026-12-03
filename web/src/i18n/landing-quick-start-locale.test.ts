@@ -40,21 +40,21 @@ describe('landing quick start locales', () => {
 
   it('keeps the native CLI guide bound to the selected registry', () => {
     expect(skillGuideTemplate).toContain('name: skillhub-cli')
-    expect(skillGuideTemplate).toContain('version: 2.0.2')
-    expect(skillGuideTemplate).toContain('npm install --global @astron-team/skillhub')
-    expect(skillGuideTemplate).not.toContain('@astron-team/skillhub@0.1.12')
-    expect(skillGuideTemplate).toContain('the `registry` field in `~/.skillhub/config.json`')
-    expect(skillGuideTemplate).toContain('`https://skill.xfyun.cn`')
+    expect(skillGuideTemplate).toContain('version: 2.0.3')
+    expect(skillGuideTemplate).toContain('npm install --global skicli')
+    expect(skillGuideTemplate).not.toContain('@astron-team/skillhub')
+    expect(skillGuideTemplate).toContain('the `registry` field in `~/.skillcli/config.json`')
+    expect(skillGuideTemplate).toContain('`https://skillhub.minapp.xin`')
     expect(skillGuideTemplate).not.toContain('${SKILLHUB_PUBLIC_BASE_URL}')
     expect(skillGuideTemplate).toContain('separately confirms removal of that exact identified launcher')
     expect(skillGuideTemplate).toContain('Never unlink an executable directly')
     expect(skillGuideTemplate).toContain('do not run the global installation or update yet')
     expect(skillGuideTemplate).toContain('resolved package metadata proves')
-    expect(skillGuideTemplate).toContain('even when it prints `SkillHub CLI <version>`')
-    expect(skillGuideTemplate).toContain('does not authorize removing another `skillhub` launcher')
+    expect(skillGuideTemplate).toContain('even when it prints `skicli <version>`')
+    expect(skillGuideTemplate).toContain('does not authorize removing another `skicli` launcher')
     expect(skillGuideTemplate).toContain('Treat `<registry>` below as a value to replace')
     expect(skillGuideTemplate).toContain([
-      'skillhub install @global/skillhub-cli \\',
+      'skicli install @global/skillhub-cli --version 2.0.3 \\',
       '  --scope user',
     ].join('\n'))
     expect(skillGuideTemplate).toContain('PowerShell 7')
@@ -64,10 +64,10 @@ describe('landing quick start locales', () => {
 
   it('exposes CLI install command in both locales', () => {
     expect(zh.landing.quickStart.tabs.cli).toBe('CLI')
-    expect(zh.landing.quickStart.cli.command).toBe('npm i -g @astron-team/skillhub')
-    expect(zh.landing.quickStart.cli.description).toBe('安装 SkillHub CLI 到本地，后续可运行 skillhub install 安装技能')
+    expect(zh.landing.quickStart.cli.command).toBe('npm i -g skicli')
+    expect(zh.landing.quickStart.cli.description).toBe('安装 skicli 到本地，后续可运行 skicli install 安装技能')
     expect(en.landing.quickStart.tabs.cli).toBe('CLI')
-    expect(en.landing.quickStart.cli.command).toBe('npm i -g @astron-team/skillhub')
-    expect(en.landing.quickStart.cli.description).toBe('Install the SkillHub CLI locally to run skillhub install for skills.')
+    expect(en.landing.quickStart.cli.command).toBe('npm i -g skicli')
+    expect(en.landing.quickStart.cli.description).toBe('Install the skicli locally to run skicli install for skills.')
   })
 })

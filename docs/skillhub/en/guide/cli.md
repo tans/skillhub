@@ -1,6 +1,6 @@
 # CLI reference
 
-SkillHub CLI is the official command-line tool for SkillHub, designed for searching, installing, managing, and publishing Agent skill packages.
+skicli is the official command-line tool for SkillHub, designed for searching, installing, managing, and publishing Agent skill packages.
 
 ## Choose the object you are managing
 
@@ -20,7 +20,7 @@ Existing command names and compatibility entry points remain supported. `reposit
 `upgrade --check` previews an upgrade, and `update` updates the CLI itself. `suite check` inspects the
 installed Suite and member state; `suite upgrade --check` previews remote member changes. `sync`
 manages namespace authoring workspaces, not server-side GitHub synchronization; `status` lists all
-states and `diff` shows differences. See the [complete CLI command reference](https://github.com/iflytek/skillhub/blob/main/cli/README.md#-command-reference).
+states and `diff` shows differences. See the [complete CLI command reference](https://github.com/tans/skicli/blob/main/README.md#-command-reference).
 
 ## Automation and failure handling
 
@@ -30,38 +30,38 @@ Keep search, login, install and check on the same registry. Use explicit `--regi
 
 Use `--json` for machine-readable output and do not expect interactive prompts. Capture status and output; retain public error messages and requestId for registry errors. Suite check's `ok: false` may simply indicate changes, so inspect its fields. `--check` is a preview option on applicable upgrade/sync commands, not a universal option.
 
-For directory conflicts, inspect source ownership before using `--force`: it does not take over unmanaged or different-source targets. Preserve files and metadata before recovering inventory. Do not delete all of `~/.skillhub`; it also holds other registry credentials and installation records.
+For directory conflicts, inspect source ownership before using `--force`: it does not take over unmanaged or different-source targets. Preserve files and metadata before recovering inventory. Do not delete all of `~/.skillcli`; it also holds other registry credentials and installation records.
 
 ## Installation
 
 ```bash
 # Install globally via npm
-npm install -g @astron-team/skillhub
+npm install -g skicli
 
 # Or run directly with npx
-npx @astron-team/skillhub@latest version
+npx skicli@latest version
 
 # Or install globally via Bun
-bun add -g @astron-team/skillhub
+bun add -g skicli
 ```
 
 ## Quick Start
 
 ```bash
 # Login
-skillhub login
+skicli login
 
 # Search skills
-skillhub search pdf
+skicli search pdf
 
 # Install skill to Agent directory
-skillhub install pdf-parser --agent codex
+skicli install pdf-parser --agent codex
 
 # List installed skills
-skillhub list
+skicli list
 
 # Publish skill
-skillhub publish ./my-skill --namespace myspace
+skicli publish ./my-skill --namespace myspace
 ```
 
 ## Registry Configuration
@@ -69,28 +69,28 @@ skillhub publish ./my-skill --namespace myspace
 The active registry is resolved in the following priority order:
 
 1. `--registry <url>` command-line argument
-2. `SKILLHUB_REGISTRY` environment variable
-3. `registry` in `~/.skillhub/config.json`
-4. Default value `https://skill.xfyun.cn`
+2. `SKICLI_REGISTRY` environment variable
+3. `registry` in `~/.skillcli/config.json`
+4. Default value `https://skillhub.minapp.xin`
 
 ```bash
 # Temporarily use another registry
-skillhub search pdf --registry https://skillhub.example.com
+skicli search pdf --registry https://skillhub.example.com
 
 # Set via environment variable (Linux/macOS)
-export SKILLHUB_REGISTRY=https://skillhub.example.com
+export SKICLI_REGISTRY=https://skillhub.example.com
 ```
 
 **Windows PowerShell:**
 
 ```powershell
-$env:SKILLHUB_REGISTRY="https://skillhub.example.com"
+$env:SKICLI_REGISTRY="https://skillhub.example.com"
 ```
 
 **Windows CMD:**
 
 ```cmd
-set SKILLHUB_REGISTRY=https://skillhub.example.com
+set SKICLI_REGISTRY=https://skillhub.example.com
 ```
 
 ## Authentication
@@ -98,24 +98,24 @@ set SKILLHUB_REGISTRY=https://skillhub.example.com
 Token resolution priority:
 
 1. `--token <token>` command-line argument
-2. `SKILLHUB_TOKEN` environment variable
-3. Token stored in `~/.skillhub/credentials.json` (per registry)
+2. `SKICLI_TOKEN` environment variable
+3. Token stored in `~/.skillcli/credentials.json` (per registry)
 
 ### Login
 
-When no token is resolved from arguments, environment variables, or saved registry credentials, `skillhub login` uses OAuth Device Flow; an invalid resolved token does not automatically fall back: follow the verification URL and user code to authorize in a browser. Use `skillhub login --no-open` on headless terminals, or an API token for automation.
+When no token is resolved from arguments, environment variables, or saved registry credentials, `skicli login` uses OAuth Device Flow; an invalid resolved token does not automatically fall back: follow the verification URL and user code to authorize in a browser. Use `skicli login --no-open` on headless terminals, or an API token for automation.
 
 ```bash
 # Login with API token
-skillhub login --token sk_xxx
+skicli login --token sk_xxx
 
 # Login to specific registry
-skillhub login --token sk_xxx --registry https://skillhub.example.com
+skicli login --token sk_xxx --registry https://skillhub.example.com
 ```
 
-`login` validates the token, stores it in `~/.skillhub/credentials.json`, and writes the registry to `~/.skillhub/config.json`.
+`login` validates the token, stores it in `~/.skillcli/credentials.json`, and writes the registry to `~/.skillcli/config.json`.
 
-Both files are updated non-destructively: SkillHub CLI changes only its own `tokens` and `registry`
+Both files are updated non-destructively: skicli changes only its own `tokens` and `registry`
 fields and preserves unknown fields written by other compatible tools.
 
 When an API-token request is denied, the CLI shows the safe reason returned by the server and its `Request ID`. Use that ID to correlate the failure with server logs. Other authorization failures continue to use a generic message.
@@ -123,22 +123,22 @@ When an API-token request is denied, the CLI shows the safe reason returned by t
 ### Check Current Identity
 
 ```bash
-skillhub whoami
+skicli whoami
 
 # Check specific registry
-skillhub whoami --registry https://skillhub.example.com
+skicli whoami --registry https://skillhub.example.com
 
 # Temporarily use different token
-skillhub whoami --token sk_other
+skicli whoami --token sk_other
 ```
 
 ### Logout
 
 ```bash
-skillhub logout
+skicli logout
 
 # Logout from specific registry
-skillhub logout --registry https://skillhub.example.com
+skicli logout --registry https://skillhub.example.com
 ```
 
 Logout only removes the token for the specified registry, preserving registry configuration and installation records.
@@ -147,13 +147,13 @@ Logout only removes the token for the specified registry, preserving registry co
 
 ```bash
 # Keyword search
-skillhub search pdf
+skicli search pdf
 
 # List all skills (empty query)
-skillhub search "" --limit 50
+skicli search "" --limit 50
 
 # JSON output
-skillhub search pdf --json
+skicli search pdf --json
 ```
 
 Output format: `namespace/slug  version  summary`
@@ -166,43 +166,43 @@ three equivalent explicit namespace forms. When an explicit coordinate and
 
 ```bash
 # Install to auto-detected Agent directory
-skillhub install pdf-parser
+skicli install pdf-parser
 
 # Equivalent namespace coordinates
-skillhub install team/my-skill
-skillhub install @team/my-skill
-skillhub install team--my-skill
+skicli install team/my-skill
+skicli install @team/my-skill
+skicli install team--my-skill
 
 # Choose install scope explicitly
-skillhub install pdf-parser --scope user
-skillhub install pdf-parser --scope project --agent codex
+skicli install pdf-parser --scope user
+skicli install pdf-parser --scope project --agent codex
 
 # Specify a namespace for a bare slug
-skillhub install pdf-parser --namespace myspace
+skicli install pdf-parser --namespace myspace
 
 # Specify version
-skillhub install pdf-parser --version 1.2.0
+skicli install pdf-parser --version 1.2.0
 
 # Install to specific Agent
-skillhub install pdf-parser --agent codex
+skicli install pdf-parser --agent codex
 
 # Install to AStudio's fixed user-level directory
-skillhub install pdf-parser --agent astudio
+skicli install pdf-parser --agent astudio
 
 # Install to Pi's user-level directory (use --scope project for the project directory)
-skillhub install pdf-parser --agent pi
+skicli install pdf-parser --agent pi
 
 # Install to DeepSeek Harness (use --scope project from the repository root for project skills)
-skillhub install pdf-parser --agent dsh
+skicli install pdf-parser --agent dsh
 
 # Install to multiple Agents
-skillhub install pdf-parser --agent codex --agent claude-code
+skicli install pdf-parser --agent codex --agent claude-code
 
 # Install to custom directory
-skillhub install pdf-parser --dir ~/.claude/skills
+skicli install pdf-parser --dir ~/.claude/skills
 
 # Reinstall a SkillHub-managed installation from the same source
-skillhub install pdf-parser --force
+skicli install pdf-parser --force
 ```
 
 ### Install Target Resolution
@@ -249,14 +249,14 @@ Most Agents have both project-level and user-level skills directories. Use `--sc
 
 For a custom path or an unsupported Agent directory, use `--dir` to specify the installation path. In interactive user scope, the `generic` target is offered alongside detected Agent targets. AStudio appears in that selector when `~/.acode/skills/` exists. When `--scope user|project` finds no matching agent directory, the CLI falls back to the `_fallback_` row above.
 
-DeepSeek Harness resolves project skills from the nearest Git repository root, while SkillHub CLI uses the current directory for project-scoped profiles. Run `--scope project --agent dsh` from the repository root. If `DSH_HOME` overrides the default `~/.dsh`, install with `--dir "$DSH_HOME/skills"`.
+DeepSeek Harness resolves project skills from the nearest Git repository root, while skicli uses the current directory for project-scoped profiles. Run `--scope project --agent dsh` from the repository root. If `DSH_HOME` overrides the default `~/.dsh`, install with `--dir "$DSH_HOME/skills"`.
 
 ### File Structure After Installation
 
 ```
 .codex/skills/pdf-parser/
 ├── ...                          # Extracted skill package files
-└── .skillhub/
+└── .skillcli/
     └── metadata.json            # Installation metadata
 ```
 
@@ -265,7 +265,7 @@ DeepSeek Harness resolves project skills from the nearest Git repository root, w
 ```json
 {
   "schemaVersion": 1,
-  "registry": "https://skill.xfyun.cn",
+  "registry": "https://skillhub.minapp.xin",
   "namespace": "global",
   "slug": "pdf-parser",
   "version": "1.0.0",
@@ -278,7 +278,7 @@ DeepSeek Harness resolves project skills from the nearest Git repository root, w
 ```
 
 The CLI creates this file after extracting the registry package. It is not included in the downloaded
-ZIP, and `.skillhub/` is excluded when an installed directory is published again.
+ZIP, and `.skillcli/` is excluded when an installed directory is published again.
 
 ## Check Installed Skills for Updates
 
@@ -303,14 +303,14 @@ lookup failure supplies the existing CLI exit code. Use explicit `upgrade --chec
 
 ```bash
 # Preview without changing files
-skillhub upgrade @global/skillhub-cli --check
+skicli upgrade @global/skillhub-cli --check
 
 # Upgrade one or a bounded list of installed Skills
-skillhub upgrade @global/skillhub-cli
-skillhub upgrade @team/code-review @team/java-guide
+skicli upgrade @global/skillhub-cli
+skicli upgrade @team/code-review @team/java-guide
 
 # Deterministic machine-readable plan
-skillhub upgrade @team/code-review --check --json
+skicli upgrade @team/code-review --check --json
 ```
 
 `upgrade` never installs a missing Skill and has no implicit upgrade-all mode. Local changes require
@@ -330,11 +330,11 @@ Installation downloads Skill files; it does not execute a task. Open the target 
 
 ```bash
 # Replace with a real Suite coordinate
-skillhub suite install @team/example-suite --scope project --agent codex
-skillhub suite check @team/example-suite
-skillhub suite upgrade @team/example-suite --check
-skillhub suite upgrade @team/example-suite
-skillhub suite remove @team/example-suite
+skicli suite install @team/example-suite --scope project --agent codex
+skicli suite check @team/example-suite
+skicli suite upgrade @team/example-suite --check
+skicli suite upgrade @team/example-suite
+skicli suite remove @team/example-suite
 ```
 
 ## Team workspace sync
@@ -342,11 +342,11 @@ skillhub suite remove @team/example-suite
 `sync` operates on non-global namespaces: pull selected skills, inspect status/diff, then push local content. The default workspace is `.agents/skills` in the current directory. Non-interactive pull requires explicit `--skill` selections; `--check` only inspects.
 
 ```bash
-skillhub sync pull --namespace team --check
-skillhub sync pull --namespace team --skill example-skill
-skillhub sync status --namespace team
-skillhub sync diff --namespace team
-skillhub sync push --namespace team --all --dry-run
+skicli sync pull --namespace team --check
+skicli sync pull --namespace team --skill example-skill
+skicli sync status --namespace team
+skicli sync diff --namespace team
+skicli sync push --namespace team --all --dry-run
 ```
 
 ## Local Management
@@ -355,46 +355,46 @@ skillhub sync push --namespace team --all --dry-run
 
 ```bash
 # List all installed skills
-skillhub list
+skicli list
 
 # Filter by Agent
-skillhub list --agent codex
+skicli list --agent codex
 
 # Filter by multiple Agents
-skillhub list --agent codex --agent claude-code
+skicli list --agent codex --agent claude-code
 
 # Filter by directory
-skillhub list --dir ~/.codex/skills
+skicli list --dir ~/.codex/skills
 
 # JSON output
-skillhub list --json
+skicli list --json
 ```
 
 ### Remove Skills
 
 ```bash
 # A bare slug removes same-named local installations across namespaces
-skillhub remove pdf-parser
+skicli remove pdf-parser
 
 # An explicit namespaced coordinate removes only that namespace
-skillhub remove myspace/pdf-parser
-skillhub remove @myspace/pdf-parser
-skillhub remove myspace--pdf-parser
+skicli remove myspace/pdf-parser
+skicli remove @myspace/pdf-parser
+skicli remove myspace--pdf-parser
 
 # Equivalent precise local removal with an explicit namespace
-skillhub remove pdf-parser --namespace myspace
+skicli remove pdf-parser --namespace myspace
 
 # Remove only specific Agent's installation
-skillhub remove pdf-parser --agent codex
+skicli remove pdf-parser --agent codex
 
 # Remove all targets (skip interactive confirmation)
-skillhub remove pdf-parser --all
+skicli remove pdf-parser --all
 
 # Remove remote skill (requires authentication, prompts for confirmation)
-skillhub remove pdf-parser --remote --namespace myspace
+skicli remove pdf-parser --remote --namespace myspace
 
 # Skip remote deletion confirmation
-skillhub remove pdf-parser --remote --hard --namespace myspace
+skicli remove pdf-parser --remote --hard --namespace myspace
 ```
 
 > Parameter exclusivity rules:
@@ -405,12 +405,12 @@ skillhub remove pdf-parser --remote --hard --namespace myspace
 ### Rebuild Local Inventory
 
 ```bash
-skillhub doctor
+skicli doctor
 ```
 
 `doctor` performs the following operations:
 
-1. Scans `<cwd>/.<agent>/skills/<slug>/.skillhub/metadata.json`
+1. Scans `<cwd>/.<agent>/skills/<slug>/.skillcli/metadata.json`
 2. Groups by `registry + namespace + slug`
 3. Backs up old `inventory.json` (if exists)
 4. Writes new `inventory.json`
@@ -420,9 +420,9 @@ Versions are tracked per target. Doctor reports recovery problems; it does not d
 ### Read-only Health Diagnosis
 
 ```bash
-skillhub doctor --health
-skillhub doctor --health --registry https://skillhub.example.com --json
-skillhub doctor --health --offline --json
+skicli doctor --health
+skicli doctor --health --registry https://skillhub.example.com --json
+skicli doctor --health --offline --json
 ```
 
 `--health` explicitly selects diagnosis instead of inventory reconstruction. It checks actual state
@@ -454,13 +454,13 @@ and `outdated` for installed-update discovery.
 
 ```bash
 # Publish directory (auto-packaged as zip)
-skillhub publish ./my-skill --namespace myspace
+skicli publish ./my-skill --namespace myspace
 
 # Publish existing zip file
-skillhub publish ./my-skill.zip --namespace myspace
+skicli publish ./my-skill.zip --namespace myspace
 
 # Specify visibility
-skillhub publish ./my-skill --namespace myspace --visibility private
+skicli publish ./my-skill --namespace myspace --visibility private
 ```
 
 Visibility options:
@@ -474,15 +474,15 @@ After the server accepts the submission, the CLI shows its current status and de
 
 ```bash
 # Check for new version
-skillhub update --check
+skicli update --check
 
 # Execute update
-skillhub update
+skicli update
 ```
 
 Update mechanism:
-- Installed via npm globally: Auto-executes `npm install -g @astron-team/skillhub@latest`
-- Installed via Bun globally: Auto-executes `bun add -g @astron-team/skillhub@latest`
+- Installed via npm globally: Auto-executes `npm install -g skicli@latest`
+- Installed via Bun globally: Auto-executes `bun add -g skicli@latest`
 - Run via npx: Prompts manual update command
 - Unknown installation method: Prompts manual update
 
@@ -490,13 +490,13 @@ Update mechanism:
 
 | Variable | Description | Priority |
 |----------|-------------|----------|
-| `SKILLHUB_REGISTRY` | Default registry URL | Lower than `--registry` parameter |
-| `SKILLHUB_TOKEN` | API token | Lower than `--token` parameter, higher than stored token |
+| `SKICLI_REGISTRY` | Default registry URL | Lower than `--registry` parameter |
+| `SKICLI_TOKEN` | API token | Lower than `--token` parameter, higher than stored token |
 
 ## Local File Structure
 
 ```
-~/.skillhub/
+~/.skillcli/
 ├── config.json           # User configuration (registry, defaultAgent, etc.)
 ├── credentials.json      # API tokens (stored per registry, permissions 0600)
 └── inventory.json        # Installed skills inventory
@@ -506,7 +506,7 @@ Update mechanism:
 
 ```json
 {
-  "registry": "https://skill.xfyun.cn",
+  "registry": "https://skillhub.minapp.xin",
   "defaultAgent": "codex",
   "lastUpdateCheckAt": "2026-04-28T06:00:00.000Z"
 }
@@ -517,7 +517,7 @@ Update mechanism:
 ```json
 {
   "tokens": {
-    "https://skill.xfyun.cn": "sk_xxx",
+    "https://skillhub.minapp.xin": "sk_xxx",
     "https://skillhub.example.com": "sk_yyy"
   }
 }
@@ -534,12 +534,12 @@ Current main contains DSH enable/disable support using inventory v3. Do not assu
 All commands support the `--json` parameter for machine-readable JSON output:
 
 ```bash
-skillhub search pdf --json
-skillhub list --json
-skillhub whoami --json
-skillhub install pdf-parser --json
-skillhub remove pdf-parser --json
-skillhub doctor --json
+skicli search pdf --json
+skicli list --json
+skicli whoami --json
+skicli install pdf-parser --json
+skicli remove pdf-parser --json
+skicli doctor --json
 ```
 
 The following JSON excerpt shows only the success flag, not a complete command response. Result fields depend on the command:
@@ -556,8 +556,8 @@ Error response format:
   "message": "error message",
   "exitCode": 2,
   "details": {
-    "registry": "https://skill.xfyun.cn",
-    "next": "run `skillhub login`"
+    "registry": "https://skillhub.minapp.xin",
+    "next": "run `skicli login`"
   }
 }
 ```
@@ -579,8 +579,8 @@ Error response format:
 ### help
 
 ```bash
-skillhub help
-skillhub help install
+skicli help
+skicli help install
 ```
 
 Display help information.
@@ -588,8 +588,8 @@ Display help information.
 ### version
 
 ```bash
-skillhub version
-skillhub version --json
+skicli version
+skicli version --json
 ```
 
 Display CLI version.
@@ -597,7 +597,7 @@ Display CLI version.
 ### login
 
 ```bash
-skillhub login [--no-open] [--token <token>] [--registry <url>] [--json]
+skicli login [--no-open] [--token <token>] [--registry <url>] [--json]
 ```
 
 Authenticate with Device Flow or a supplied API token, then save credentials and registry configuration.
@@ -608,7 +608,7 @@ updates its own `registry` and `tokens` fields.
 ### logout
 
 ```bash
-skillhub logout [--registry <url>] [--json]
+skicli logout [--registry <url>] [--json]
 ```
 
 Remove token for specified registry.
@@ -616,7 +616,7 @@ Remove token for specified registry.
 ### whoami
 
 ```bash
-skillhub whoami [--registry <url>] [--token <token>] [--json]
+skicli whoami [--registry <url>] [--token <token>] [--json]
 ```
 
 Validate current token and display user information.
@@ -624,7 +624,7 @@ Validate current token and display user information.
 ### search
 
 ```bash
-skillhub search <query> [--registry <url>] [--limit <n>] [--json]
+skicli search <query> [--registry <url>] [--limit <n>] [--json]
 ```
 
 Search published skills.
@@ -632,7 +632,7 @@ Search published skills.
 ### install
 
 ```bash
-skillhub install <coordinate> [options]
+skicli install <coordinate> [options]
 ```
 
 `<coordinate>` accepts a bare slug (`my-skill`, resolved as `global/my-skill`)
@@ -655,7 +655,7 @@ Options:
 ### upgrade
 
 ```bash
-skillhub upgrade <coordinate...> [options]
+skicli upgrade <coordinate...> [options]
 ```
 
 Options:
@@ -670,7 +670,7 @@ Options:
 ### list
 
 ```bash
-skillhub list [options]
+skicli list [options]
 ```
 
 Options:
@@ -682,7 +682,7 @@ Options:
 ### remove
 
 ```bash
-skillhub remove <coordinate> [options]
+skicli remove <coordinate> [options]
 ```
 
 Options:
@@ -703,8 +703,8 @@ installations across all namespaces in the current registry.
 ### doctor
 
 ```bash
-skillhub doctor [--json]
-skillhub doctor --health [--offline] [--registry <url>] [--token <token>] [--json]
+skicli doctor [--json]
+skicli doctor --health [--offline] [--registry <url>] [--token <token>] [--json]
 ```
 
 Scan project directory and rebuild local inventory.
@@ -713,7 +713,7 @@ With `--health`, diagnose without inventory maintenance; `--offline` skips netwo
 ### publish
 
 ```bash
-skillhub publish <path> [options]
+skicli publish <path> [options]
 ```
 
 Options:
@@ -726,7 +726,7 @@ Options:
 ### suite
 
 ```bash
-skillhub suite <install|check|upgrade|remove> <coordinate> [options]
+skicli suite <install|check|upgrade|remove> <coordinate> [options]
 ```
 
 `install` supports `--version`, `--scope`, `--agent`, and `--dir`; `install` and `upgrade` support `--force`. `upgrade --check` previews changes. All actions support `--registry`, `--token`, and `--json`. See [Suites](./skill-suites).
@@ -734,22 +734,22 @@ skillhub suite <install|check|upgrade|remove> <coordinate> [options]
 ### sync
 
 ```bash
-skillhub sync <pull|status|diff|push> --namespace <slug> [options]
+skicli sync <pull|status|diff|push> --namespace <slug> [options]
 ```
 
-Run `skillhub help sync` for selection, workspace and publishing options. Validate with `push --dry-run` before publishing.
+Run `skicli help sync` for selection, workspace and publishing options. Validate with `push --dry-run` before publishing.
 
 ### update
 
 ```bash
-skillhub update [--check] [--json]
+skicli update [--check] [--json]
 ```
 
 Check or execute CLI self-update.
 
 ## Security Notes
 
-- Tokens are stored only in user directory `~/.skillhub/credentials.json`
+- Tokens are stored only in user directory `~/.skillcli/credentials.json`
 - On Linux/macOS, credential file permissions are automatically set to `0600`
 - Tokens are never written to any project-local files
 - Remote delete operations require explicit confirmation or `--hard` parameter
@@ -761,20 +761,20 @@ Check or execute CLI self-update.
 
 ```bash
 # Verify token validity
-skillhub whoami
+skicli whoami
 
 # Re-login
-skillhub login --token sk_xxx
+skicli login --token sk_xxx
 ```
 
 ### Network Error
 
 ```bash
 # Check if registry is accessible
-curl 'https://skill.xfyun.cn/api/cli/v1/skills/search?q=test&limit=1'
+curl 'https://skillhub.minapp.xin/api/cli/v1/skills/search?q=test&limit=1'
 
 # Use alternative registry
-skillhub search test --registry https://skillhub.example.com
+skicli search test --registry https://skillhub.example.com
 ```
 
 ### Installation Directory Conflict
@@ -782,7 +782,7 @@ skillhub search test --registry https://skillhub.example.com
 Check the active registry, target Agent, installation directory, source metadata, and local changes before replacing files. The following example targets Codex; use the actual Agent identifier for other targets.
 
 ```bash
-skillhub list --agent codex --json
+skicli list --agent codex --json
 ```
 
 Compare `installDir` with the conflicting path and read that directory's `SKILL.md`. Use `--force` only after confirming the same installation source, making a backup, and explicitly accepting the loss of local changes. The option does not take over unmanaged, different-source, or disabled targets. If provenance is uncertain, choose another directory or scope; do not delete files or inventory records as a diagnostic step.
@@ -791,7 +791,7 @@ Compare `installDir` with the conflicting path and read that directory's `SKILL.
 
 ```bash
 # Rebuild inventory
-skillhub doctor
+skicli doctor
 ```
 
 ## Local Development Verification
@@ -810,23 +810,23 @@ cd ..
 make dev-all
 
 # 3. Configure CLI to connect to local service (Linux/macOS)
-export SKILLHUB_REGISTRY=http://localhost:8080
+export SKICLI_REGISTRY=http://localhost:8080
 
 # Windows PowerShell:
-# $env:SKILLHUB_REGISTRY="http://localhost:8080"
+# $env:SKICLI_REGISTRY="http://localhost:8080"
 
 # Windows CMD:
-# set SKILLHUB_REGISTRY=http://localhost:8080
+# set SKICLI_REGISTRY=http://localhost:8080
 
 # 4. Test commands
-skillhub search test
-skillhub install example-skill --agent codex
-skillhub list
+skicli search test
+skicli install example-skill --agent codex
+skicli list
 ```
 
 ## Related Links
 
-- [SkillHub Homepage](https://skill.xfyun.cn)
+- [SkillHub Homepage](https://skillhub.minapp.xin)
 - [GitHub Repository](https://github.com/iflytek/skillhub)
 - [Issue Tracker](https://github.com/iflytek/skillhub/issues)
 
@@ -841,7 +841,7 @@ Copyright 2026 iFlytek Co., Ltd.
 Open **Open-source skills → Repositories**, expand **Install repository skills**, and copy its stable repository ID:
 
 ```bash
-skillhub repository install 123456 --scope project --agent codex --registry https://skillhub.example.com
+skicli repository install 123456 --scope project --agent codex --registry https://skillhub.example.com
 ```
 
 Requires the repository install-plan API. Public content can be read anonymously; a supplied Token requires `skill:read` and remains subject to account and namespace permissions. A single plan pins all currently accessible, published, downloadable member versions and fingerprints (up to 1000). Versions may come from different commits; a newer pending revision does not block an older usable publication. Excluded private or unpublished details and counts are not disclosed. The Web list is a preview; the CLI resolves a fresh plan when run.
@@ -859,9 +859,9 @@ No batch `--force` is supported. Existing directories remain protected, successf
 ### Check and upgrade installed repository skills
 
 ```bash
-skillhub repository check 123456 --registry https://skillhub.example.com --json
-skillhub repository upgrade 123456 --agent codex --registry https://skillhub.example.com --check
-skillhub repository upgrade 123456 --agent codex --registry https://skillhub.example.com
+skicli repository check 123456 --registry https://skillhub.example.com --json
+skicli repository upgrade 123456 --agent codex --registry https://skillhub.example.com --check
+skicli repository upgrade 123456 --agent codex --registry https://skillhub.example.com
 ```
 
 Checks are read-only. Use `--agent` and/or `--dir` to filter existing targets; `--scope` is installation-only. Compare exact versions and fingerprints rather than commit equality. Do not add new upstream members or delete local files for removed/unavailable members. Legacy metadata stays readable without a forced migration.

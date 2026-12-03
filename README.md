@@ -63,7 +63,7 @@ with the Skill's source and the problem it solves, or submit a PR by following t
 ## Documentation
 
 - **[User Guide](https://iflytek.github.io/skillhub/)** — [中文](docs/skillhub/quickstart.md) / [English](docs/skillhub/en/quickstart.md): find, install, and use skills in your agent
-- **[CLI reference](cli/README.md)** — Authentication, installation, upgrades, namespace synchronization, and local inventory
+- **[CLI reference](https://github.com/tans/skicli)** — Authentication, installation, upgrades, namespace synchronization, and local inventory
 - **[Skill Suites](docs/skillhub/en/guide/skill-suites.md)** — Install a versioned collection and use its entry skill; [Suite Bundle import](docs/skillhub/en/guide/suite-bundle.md) is the separate authoring workflow
 - **[Self-hosting](docs/skillhub/en/guide/deployment.md)** — Docker Compose configuration and upgrades; [Kubernetes](docs/skillhub/en/guide/kubernetes.md) for clusters
 - **[Developer workflow](docs/dev-workflow.md)** — Source development, checks, and documentation maintenance; [operations reference](docs/09-deployment.md) for deployment details
@@ -150,26 +150,28 @@ printed by the runtime script, then retry `up` with the same runtime home. If yo
 intentionally want a fresh configuration, back up `.env.release` before clearing
 the runtime home.
 
-## SkillHub CLI
+## skicli
+
+This downstream deployment uses [skicli](https://github.com/tans/skicli) as the recommended CLI. The original `cli/` remains upstream-compatible source for development, not the client distributed to employees.
 
 Install and manage Agent skills from the command line:
 
 ```bash
 # Install CLI
-npm install -g @astron-team/skillhub
+npm install -g skicli
 
 # Or run directly
-npx @astron-team/skillhub@latest version
+npx skicli@latest version
 
 # Login
-skillhub login --token sk_xxx --registry https://skill.xfyun.cn
+skicli login --token sk_xxx --registry https://skillhub.minapp.xin
 
 # Search and install skills
-skillhub search pdf
-skillhub install pdf-parser --agent codex
+skicli search pdf
+skicli install pdf-parser --agent codex
 
 # List installed skills
-skillhub list
+skicli list
 ```
 
 📖 Full guide: [docs/skillhub/en/guide/cli.md](docs/skillhub/en/guide/cli.md)
@@ -178,7 +180,7 @@ skillhub list
 
 - Docker & Docker Compose for container dependencies and release deployments
 - For source development: Java 21, Node.js 22.13+ (22.x) or 24.x, and the pnpm version declared in `web/package.json`
-- For CLI development: Bun (see [`cli/README.md`](cli/README.md))
+- For CLI development: Bun (see [`cli/README.md`](https://github.com/tans/skicli))
 
 ### Local Development
 
@@ -535,9 +537,9 @@ Because SkillHub speaks the same `SKILL.md` format, skills from `anthropics/skil
 git clone https://github.com/anthropics/skills
 
 # ...and publish it into your private SkillHub registry
-export SKILLHUB_REGISTRY=https://skillhub.your-company.com
-export SKILLHUB_TOKEN=YOUR_API_TOKEN
-npx @astron-team/skillhub@latest publish ./skills/<category>/<skill-name>
+export SKICLI_REGISTRY=https://skillhub.your-company.com
+export SKICLI_TOKEN=YOUR_API_TOKEN
+npx skicli@latest publish ./skills/<category>/<skill-name>
 ```
 
 > ⚖️ **Licensing**: honor each skill's own license when republishing. Most skills in
@@ -567,10 +569,10 @@ npx clawhub search email
 npx clawhub install my-skill
 npx clawhub install my-namespace--my-skill
 
-# Publishing uses the first-party SkillHub CLI
-export SKILLHUB_REGISTRY=https://skillhub.your-company.com
-export SKILLHUB_TOKEN=YOUR_API_TOKEN
-npx @astron-team/skillhub@latest publish ./my-skill --namespace my-space
+# Publishing uses the first-party skicli
+export SKICLI_REGISTRY=https://skillhub.your-company.com
+export SKICLI_TOKEN=YOUR_API_TOKEN
+npx skicli@latest publish ./my-skill --namespace my-space
 ```
 
 `my-space--my-skill` is the canonical compat slug. SkillHub parses it as
@@ -585,16 +587,16 @@ protocol is not compatible with SkillHub; use the first-party CLI shown above.
 
 ### [Hermes Agent](https://github.com/NousResearch/hermes-agent)
 
-[Hermes Agent](https://github.com/NousResearch/hermes-agent) uses the standard `SKILL.md` format and recursively discovers skills under `$HERMES_HOME/skills/`. Use SkillHub CLI's explicit `--dir` option to install a complete SkillHub package into Hermes without a registry adapter, then verify it with `hermes skills list`.
+[Hermes Agent](https://github.com/NousResearch/hermes-agent) uses the standard `SKILL.md` format and recursively discovers skills under `$HERMES_HOME/skills/`. Use skicli's explicit `--dir` option to install a complete SkillHub package into Hermes without a registry adapter, then verify it with `hermes skills list`.
 
 📖 **[Complete Hermes Agent Integration Guide →](./docs/hermes-integration-en.md)**
 
 ### [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
 
-[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`) discovers standard `SKILL.md` packages from `.dsh/skills` and the shared `.agents/skills` roots. Install directly into its native user directory with the first-party SkillHub CLI:
+[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`) discovers standard `SKILL.md` packages from `.dsh/skills` and the shared `.agents/skills` roots. Install directly into its native user directory with the first-party skicli:
 
 ```bash
-skillhub install my-skill --agent dsh --scope user
+skicli install my-skill --agent dsh --scope user
 ```
 
 Project-scoped installs use `<repository>/.dsh/skills`; run them from the repository root. dsh watches its skill roots, so newly installed skills are discovered without restarting the process.
