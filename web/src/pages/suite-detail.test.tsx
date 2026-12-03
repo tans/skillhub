@@ -241,7 +241,7 @@ describe('SuiteDetailPage', () => {
       const selected = document.querySelector('textarea')
       expect(selected).toBeInstanceOf(HTMLTextAreaElement)
       expect(selected?.value).toBe(
-        `skillhub suite install @global/care-workflow --version 1.0.0 --registry ${window.location.origin}`,
+        `skicli suite install @global/care-workflow --version 1.0.0 --registry ${window.location.origin}`,
       )
       return true
     })
@@ -266,7 +266,7 @@ describe('SuiteDetailPage', () => {
 
     await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('suite.commandCopied'))
     expect(writeText).toHaveBeenCalledWith(
-      `skillhub suite install @global/care-workflow --version 1.0.0 --registry ${window.location.origin}`,
+      `skicli suite install @global/care-workflow --version 1.0.0 --registry ${window.location.origin}`,
     )
   })
 

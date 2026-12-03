@@ -127,7 +127,7 @@
     "installCommand": "在终端运行",
     "installRegistryInvalid": "站点地址无法安全生成为命令，请在 CLI 中手动指定 registry。",
     "installCopyFailed": "复制失败，请手动选择命令复制。",
-    "installLocalHint": "需要已安装 SkillHub CLI。受限内容请先登录；CLI 执行时重新解析并固定版本，选择目标 Agent，本页不会写入本地文件。",
+    "installLocalHint": "需要已安装 skicli。受限内容请先登录；CLI 执行时重新解析并固定版本，选择目标 Agent，本页不会写入本地文件。",
     "repositoryCommandAction": "操作方式",
     "repositoryCommandActions": {
       "install": "安装技能",
@@ -233,8 +233,8 @@
         "cli": "CLI"
       },
       "cli": {
-        "description": "安装 SkillHub CLI 到本地，后续可运行 skillhub install 安装技能",
-        "command": "npm i -g @astron-team/skillhub"
+        "description": "安装 skicli 到本地，后续可运行 skicli install 安装技能",
+        "command": "npm i -g skicli"
       },
       "agent": {
         "description": "发送提示词给你的 Agent，以设置SkillHub Registry",
@@ -242,9 +242,9 @@
         "commandTemplate": "请根据 {{url}} 接入 SkillHub"
       },
       "human": {
-        "description": "使用 SkillHub CLI 搜索和安装技能",
-        "command": "npx @astron-team/skillhub@latest search <keyword> --registry https://www.example.com",
-        "commandTemplate": "npx @astron-team/skillhub@latest search <keyword> --registry {{url}}"
+        "description": "使用 skicli 搜索和安装技能",
+        "command": "npx skicli@latest search <keyword> --registry https://www.example.com",
+        "commandTemplate": "npx skicli@latest search <keyword> --registry {{url}}"
       },
       "steps": {
         "configureEnv": {
@@ -2047,7 +2047,7 @@
     "suiteMembershipMore": "已显示 {{shown}} 个，共 {{total}} 个所属套件；其余结果可通过分页接口读取。",
     "suiteMembershipUnavailable": "当前不可安装",
     "installMethodClawhub": "ClawHub CLI",
-    "installMethodSkillhub": "SkillHub CLI",
+    "installMethodSkillhub": "skicli",
     "installCommandUnsafeVersion": "该版本号无法安全地生成跨平台命令，请联系发布者修正版本号。",
     "download": "下载",
     "labelsSectionTitle": "标签管理",

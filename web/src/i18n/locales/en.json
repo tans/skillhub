@@ -127,7 +127,7 @@
     "installCommand": "Run in your terminal",
     "installRegistryInvalid": "The site address cannot safely be embedded in a command. Set the CLI registry manually.",
     "installCopyFailed": "Copy failed. Select and copy the command manually.",
-    "installLocalHint": "Requires SkillHub CLI. Log in first for restricted content. The CLI resolves and pins versions when it runs and asks you to choose an Agent. This page does not write local files.",
+    "installLocalHint": "Requires skicli. Log in first for restricted content. The CLI resolves and pins versions when it runs and asks you to choose an Agent. This page does not write local files.",
     "repositoryCommandAction": "Local operation",
     "repositoryCommandActions": {
       "install": "Install skills",
@@ -233,8 +233,8 @@
         "cli": "CLI"
       },
       "cli": {
-        "description": "Install the SkillHub CLI locally to run skillhub install for skills.",
-        "command": "npm i -g @astron-team/skillhub"
+        "description": "Install the skicli locally to run skicli install for skills.",
+        "command": "npm i -g skicli"
       },
       "agent": {
         "description": "Send a prompt to your Agent to set up the SkillHub Registry",
@@ -242,9 +242,9 @@
         "commandTemplate": "Connect SkillHub using {{url}}"
       },
       "human": {
-        "description": "Use the SkillHub CLI to search for and install Skills",
-        "command": "npx @astron-team/skillhub@latest search <keyword> --registry https://www.example.com",
-        "commandTemplate": "npx @astron-team/skillhub@latest search <keyword> --registry {{url}}"
+        "description": "Use the skicli to search for and install Skills",
+        "command": "npx skicli@latest search <keyword> --registry https://www.example.com",
+        "commandTemplate": "npx skicli@latest search <keyword> --registry {{url}}"
       },
       "steps": {
         "configureEnv": {
@@ -2050,7 +2050,7 @@
     "suiteMembershipMore": "Showing {{shown}} of {{total}} suite memberships. Remaining results are available through the paginated API.",
     "suiteMembershipUnavailable": "Currently unavailable",
     "installMethodClawhub": "ClawHub CLI",
-    "installMethodSkillhub": "SkillHub CLI",
+    "installMethodSkillhub": "skicli",
     "installCommandUnsafeVersion": "This version cannot be represented safely in a cross-platform command. Ask the publisher to correct it.",
     "download": "Download",
     "labelsSectionTitle": "Labels",
