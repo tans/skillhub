@@ -1,4 +1,27 @@
 {
+  "skillEval": {
+    "title": "Eval",
+    "notice": "Private, maintainer-submitted results. Not a platform certification.",
+    "definition": "Test cases",
+    "definitionHint": "Paste a JSON definition. Creating a new definition starts a new comparison history; previous records remain stored. Use synthetic or approved test data.",
+    "save": "Save definition",
+    "export": "Copy current suite JSON",
+    "import": "Import report",
+    "importHint": "Paste a skicli report JSON for the current suite. Raw outputs are not needed.",
+    "submit": "Import report",
+    "current": "Current suite",
+    "empty": "No test definition yet.",
+    "history": "Recent reports for this definition",
+    "baseline": "Baseline",
+    "withSkill": "With Skill",
+    "lift": "Skill Lift",
+    "cases": "Cases",
+    "invalid": "Invalid JSON",
+    "error": "Request failed",
+    "loading": "Loading…",
+    "confirm": "Create a new definition? The current comparison history will be replaced in this view.",
+    "reportLabel": "Self-reported"
+  },
   "adminConsole": {
     "title": "Administration",
     "overview": "Overview",
