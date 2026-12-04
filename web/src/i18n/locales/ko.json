@@ -1,4 +1,27 @@
 {
+  "skillEval": {
+    "title": "평가",
+    "notice": "관리자 제출 결과이며 플랫폼 인증이 아닙니다.",
+    "definition": "테스트 사례",
+    "definitionHint": "JSON 정의를 입력하세요. 새 정의는 새 비교 기록을 시작합니다. 승인된 데이터만 사용하세요.",
+    "save": "정의 저장",
+    "export": "현재 정의 JSON 복사",
+    "import": "보고서 가져오기",
+    "importHint": "현재 정의에 대한 skicli JSON 보고서를 입력하세요.",
+    "submit": "가져오기",
+    "current": "현재 정의",
+    "empty": "아직 정의가 없습니다.",
+    "history": "현재 정의의 최근 보고서",
+    "baseline": "기준",
+    "withSkill": "스킬 사용",
+    "lift": "스킬 향상",
+    "cases": "사례",
+    "invalid": "잘못된 JSON",
+    "error": "요청 실패",
+    "loading": "로딩 중…",
+    "confirm": "새 정의를 생성할까요? 현재 비교 기록 표시가 변경됩니다.",
+    "reportLabel": "자체 제출"
+  },
   "adminConsole": {
     "title": "관리자 콘솔",
     "overview": "개요",

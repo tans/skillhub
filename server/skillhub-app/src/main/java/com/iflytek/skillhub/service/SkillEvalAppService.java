@@ -106,7 +106,7 @@ public class SkillEvalAppService {
         Set<String> ids = new HashSet<>();
         suite.definition().cases().forEach(item -> ids.add(item.id()));
         for (CaseResult item : report.cases()) {
-            if (item == null || !ids.remove(item.caseId()) || item.repeats() < 1 || item.repeats() > 20
+            if (item == null || !ids.remove(item.caseId()) || item.repeats() == null || item.baselinePassed() == null || item.skillPassed() == null || item.repeats() < 1 || item.repeats() > 20
                     || item.baselinePassed() < 0 || item.baselinePassed() > item.repeats()
                     || item.skillPassed() < 0 || item.skillPassed() > item.repeats()) throw invalid();
         }

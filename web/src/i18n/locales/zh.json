@@ -1,4 +1,27 @@
 {
+  "skillEval": {
+    "title": "评估",
+    "notice": "仅维护者可见；结果由维护者提交，不代表平台认证。",
+    "definition": "测试用例",
+    "definitionHint": "粘贴 JSON 定义。新建定义将开启新的比较历史，旧记录仍保存在数据库。仅使用合成或已授权测试数据。",
+    "save": "保存定义",
+    "export": "复制当前用例 JSON",
+    "import": "导入报告",
+    "importHint": "粘贴当前用例对应的 skicli 报告 JSON，无需上传原始输出。",
+    "submit": "导入报告",
+    "current": "当前用例集",
+    "empty": "暂无测试定义。",
+    "history": "当前用例集的近期报告",
+    "baseline": "无技能",
+    "withSkill": "有技能",
+    "lift": "技能增益",
+    "cases": "用例",
+    "invalid": "JSON 格式无效",
+    "error": "请求失败",
+    "loading": "加载中…",
+    "confirm": "创建新的用例集？当前视图的比较历史将被替换。",
+    "reportLabel": "自行提交"
+  },
   "adminConsole": {
     "title": "管理后台",
     "overview": "管理概览",

@@ -10,7 +10,7 @@ public final class SkillEvalDtos {
     public record Case(String id, String prompt, List<String> acceptance, List<String> forbidden) {}
     public record Definition(List<Case> cases) {}
     public record Suite(UUID id, Definition definition, Instant createdAt) {}
-    public record CaseResult(String caseId, int repeats, int baselinePassed, int skillPassed) {}
+    public record CaseResult(String caseId, Integer repeats, Integer baselinePassed, Integer skillPassed) {}
     public record ImportReport(UUID reportId, UUID suiteId, String agent, String model, String engine,
                                List<CaseResult> cases) {}
     public record Report(UUID id, UUID suiteId, String agent, String model, String engine,
