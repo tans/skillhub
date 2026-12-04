@@ -117,7 +117,7 @@
     "installCommand": "Выполнить в терминале",
     "installRegistryInvalid": "Адрес сайта нельзя безопасно вставить в команду. Укажите реестр вручную в CLI.",
     "installCopyFailed": "Не удалось скопировать. Выделите и скопируйте команду вручную.",
-    "installLocalHint": "Требуется SkillHub CLI. Для закрытого содержимого сначала войдите. CLI фиксирует версии при запуске и предлагает выбрать Agent. Эта страница не записывает локальные файлы.",
+    "installLocalHint": "Требуется skicli. Для закрытого содержимого сначала войдите. CLI фиксирует версии при запуске и предлагает выбрать Agent. Эта страница не записывает локальные файлы.",
     "repositoryCommandAction": "Локальная операция",
     "repositoryCommandActions": {
       "install": "Установить навыки",
@@ -223,8 +223,8 @@
         "cli": "CLI"
       },
       "cli": {
-        "description": "Установите SkillHub CLI локально, чтобы выполнять skillhub install для скиллов.",
-        "command": "npm i -g @astron-team/skillhub"
+        "description": "Установите skicli локально, чтобы выполнять skicli install для скиллов.",
+        "command": "npm i -g skicli"
       },
       "agent": {
         "description": "Отправьте промпт своему Agent, чтобы настроить SkillHub Registry",
@@ -232,9 +232,9 @@
         "commandTemplate": "Подключите SkillHub по инструкции {{url}}"
       },
       "human": {
-        "description": "Используйте SkillHub CLI для поиска и установки Skills",
-        "command": "npx @astron-team/skillhub@latest search <keyword> --registry https://www.example.com",
-        "commandTemplate": "npx @astron-team/skillhub@latest search <keyword> --registry {{url}}"
+        "description": "Используйте skicli для поиска и установки Skills",
+        "command": "npx skicli@latest search <keyword> --registry https://www.example.com",
+        "commandTemplate": "npx skicli@latest search <keyword> --registry {{url}}"
       },
       "steps": {
         "configureEnv": {
@@ -2111,7 +2111,7 @@
     "suiteMembershipMore": "Показано {{shown}} из {{total}} наборов. Остальные результаты доступны через API с пагинацией.",
     "suiteMembershipUnavailable": "Сейчас недоступно",
     "installMethodClawhub": "ClawHub CLI",
-    "installMethodSkillhub": "SkillHub CLI",
+    "installMethodSkillhub": "skicli",
     "installCommandUnsafeVersion": "Номер этой версии нельзя безопасно использовать в кроссплатформенной команде. Попросите автора исправить его.",
     "download": "Скачать",
     "labelsSectionTitle": "Метки",

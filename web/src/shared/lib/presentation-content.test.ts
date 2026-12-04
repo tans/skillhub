@@ -45,6 +45,15 @@ describe('presentation allowlist and safe links', () => {
     value.siteName = 'Team Registry'
     expect(presentationText(value, 'enterprise', 'registryLabel', 'en', key => key)).toBe('Team Registry\nRegistry')
   })
+  it('uses skicli links while preserving custom CLI link settings', () => {
+    const value = defaultSitePresentation()
+    value.links.cliDocumentation = 'https://github.com/iflytek/skillhub/tree/main/cli'
+    value.links.cliPackage = 'https://www.npmjs.com/package/@astron-team/skillhub'
+    expect(presentationLinkUrl(value, 'cliDocumentation')).toBe('https://github.com/tans/skicli')
+    expect(presentationLinkUrl(value, 'cliPackage')).toBe('https://www.npmjs.com/package/skicli')
+    value.links.cliPackage = 'https://example.com/custom-cli'
+    expect(presentationLinkUrl(value, 'cliPackage')).toBe('https://example.com/custom-cli')
+  })
   it('resolves root-relative frontend links and rejects executable or credentialed URLs', () => {
     const value = defaultSitePresentation()
     value.links.repository = '/source'

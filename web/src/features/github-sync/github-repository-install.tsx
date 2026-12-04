@@ -29,7 +29,7 @@ export function GithubRepositoryInstall({ repositoryId }: { repositoryId: string
   const registry = new URL(buildApiUrl('/'), window.location.origin).href.replace(/\/$/, '')
   // Do not emit shell metacharacters from runtime configuration into copied commands.
   const command = /^[a-zA-Z0-9:/._~-]+$/.test(registry)
-    ? `skillhub repository ${commandAction} ${repositoryId}${commandAction === 'install' ? ' --scope project' : ''} --registry "${registry}"` : ''
+    ? `skicli repository ${commandAction} ${repositoryId}${commandAction === 'install' ? ' --scope project' : ''} --registry "${registry}"` : ''
 
   return <section className="rounded-xl border border-border bg-card" aria-label={t('githubCatalog.installTitle')}>
     <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">

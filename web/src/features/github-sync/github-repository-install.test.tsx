@@ -41,7 +41,7 @@ it('only resolves when expanded and copies a repository command with no snapshot
   expect(mocks.fetch.mock.calls[0]?.[0]).toBe('/api/web/github-repositories/42/install-plan')
   fireEvent.click(screen.getByRole('button', { name: 'copyButton.copy' }))
   await screen.findByRole('button', { name: 'copyButton.copied' })
-  expect(mocks.copy.mock.calls[0]?.[0]).toContain('skillhub repository install 42 --scope project')
+  expect(mocks.copy.mock.calls[0]?.[0]).toContain('skicli repository install 42 --scope project')
   expect(mocks.copy.mock.calls[0]?.[0]).not.toContain('snapshot')
   fireEvent.click(screen.getByRole('button', { name: 'githubCatalog.installCollapse' }))
   expect(screen.queryByText('Alpha')).toBeNull()
@@ -65,7 +65,7 @@ it('preserves command and visible error when clipboard access fails', async () =
   await screen.findByText('Alpha')
   fireEvent.click(screen.getByRole('button', { name: 'copyButton.copy' }))
   await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('githubCatalog.installCopyFailed'))
-  expect(screen.getByText(/skillhub repository install 42/)).toBeTruthy()
+  expect(screen.getByText(/skicli repository install 42/)).toBeTruthy()
 })
 
 it('offers local-only check and upgrade commands without an installation scope or force flag', async () => {
