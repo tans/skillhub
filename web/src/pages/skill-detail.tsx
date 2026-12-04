@@ -1123,7 +1123,7 @@ export function SkillDetailPage() {
           </TabsContent>
 
           {user && (skill.canManageLifecycle || hasRole('SUPER_ADMIN') || hasRole('SKILL_ADMIN')) && selectedVersionEntry && !unavailableVersion && <TabsContent value="eval" className="mt-6">
-            <SkillEvalPanel key={String(selectedVersionEntry.id)} skillId={String(skill.id)} versionId={String(selectedVersionEntry.id)} />
+            <SkillEvalPanel key={String(selectedVersionEntry.id)} skillId={String(skill.id)} versionId={String(selectedVersionEntry.id)} actorId={String(user.userId)} />
           </TabsContent>}
 
           <TabsContent value="versions" className="mt-6">

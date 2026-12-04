@@ -22,16 +22,16 @@ export function summarizeEval(cases: CaseResult[]) {
   return { total, baseline, skill, lift: skill - baseline }
 }
 
-export function SkillEvalPanel({ skillId, versionId }: { skillId: string; versionId: string }) {
+export function SkillEvalPanel({ skillId, versionId, actorId }: { skillId: string; versionId: string; actorId: string }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const queryKey = ['skill-eval', skillId, versionId]
+  const queryKey = ['skill-eval', actorId, skillId, versionId]
   const endpoint = '/api/v1/skill-evals/' + encodeURIComponent(skillId) + '/' + encodeURIComponent(versionId)
   const [definition, setDefinition] = useState(sample)
   const [report, setReport] = useState('')
   const [invalid, setInvalid] = useState(false)
   const [copyError, setCopyError] = useState(false)
-  const query = useQuery({ queryKey, queryFn: () => fetchJson<Overview>(endpoint), retry: false })
+  const query = useQuery({ queryKey, queryFn: () => fetchJson<Overview>(endpoint), retry: false, gcTime: 0, refetchOnWindowFocus: true })
   const mutation = useMutation({
     mutationFn: ({ route, body }: { route: string; body: unknown }) => fetchJson<Overview>(endpoint + route, {
       method: 'POST', headers: getCsrfHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify(body),
