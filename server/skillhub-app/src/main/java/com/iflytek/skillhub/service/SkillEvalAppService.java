@@ -1,0 +1,137 @@
+package com.iflytek.skillhub.service;
+
+import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
+import com.iflytek.skillhub.domain.audit.AuditDetail;
+import com.iflytek.skillhub.domain.audit.AuditLogService;
+import com.iflytek.skillhub.domain.namespace.NamespaceRole;
+import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
+import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
+import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
+import com.iflytek.skillhub.domain.skill.Skill;
+import com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy;
+import com.iflytek.skillhub.domain.skill.SkillRepository;
+import com.iflytek.skillhub.domain.skill.SkillVersionRepository;
+import com.iflytek.skillhub.dto.SkillEvalDtos.*;
+import com.iflytek.skillhub.repository.SkillEvalRepository;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class SkillEvalAppService {
+    private final SkillRepository skills;
+    private final SkillVersionRepository versions;
+    private final SkillOwnerAccessPolicy ownerAccess;
+    private final SkillEvalRepository evals;
+    private final AuditLogService audit;
+
+    public SkillEvalAppService(SkillRepository skills, SkillVersionRepository versions,
+            SkillOwnerAccessPolicy ownerAccess, SkillEvalRepository evals, AuditLogService audit) {
+        this.skills = skills;
+        this.versions = versions;
+        this.ownerAccess = ownerAccess;
+        this.evals = evals;
+        this.audit = audit;
+    }
+
+    @Transactional(readOnly = true)
+    public Overview get(long skillId, long versionId, PlatformPrincipal actor, Map<Long, NamespaceRole> memberships) {
+        authorize(skillId, versionId, actor, memberships, false);
+        return overview(versionId);
+    }
+
+    @Transactional
+    public Overview define(long skillId, long versionId, PlatformPrincipal actor, Map<Long, NamespaceRole> memberships,
+            Definition definition, AuditRequestContext context) {
+        authorize(skillId, versionId, actor, memberships, true);
+        validateDefinition(definition);
+        UUID id = UUID.randomUUID();
+        evals.insertSuite(id, versionId, definition, actor.userId());
+        record(actor, versionId, "CREATE_SKILL_EVAL_SUITE", id, context);
+        return overview(versionId);
+    }
+
+    @Transactional
+    public Overview submit(long skillId, long versionId, PlatformPrincipal actor, Map<Long, NamespaceRole> memberships,
+            ImportReport report, AuditRequestContext context) {
+        authorize(skillId, versionId, actor, memberships, true);
+        Suite suite = evals.latest(versionId);
+        validateReport(suite, report);
+        if (!evals.insertReport(report, actor.userId())) throw invalid();
+        record(actor, versionId, "IMPORT_SKILL_EVAL_REPORT", report.reportId(), context);
+        return overview(versionId);
+    }
+
+    private Overview overview(long versionId) {
+        Suite suite = evals.latest(versionId);
+        return new Overview(suite, suite == null ? List.of() : evals.reports(suite.id()));
+    }
+
+    private void authorize(long skillId, long versionId, PlatformPrincipal actor,
+                           Map<Long, NamespaceRole> memberships, boolean write) {
+        // Session-only first release: never expand a restricted API token into session privileges.
+        if (actor == null || "api_token".equals(actor.oauthProvider())) throw new DomainForbiddenException("error.forbidden");
+        Skill skill = skills.findById(skillId).orElseThrow(() -> new DomainNotFoundException("error.skill.notFound", skillId));
+        Set<String> roles = actor.platformRoles() == null ? Set.of() : actor.platformRoles();
+        NamespaceRole role = memberships == null ? null : memberships.get(skill.getNamespaceId());
+        if (!(skill.getOwnerId().equals(actor.userId()) || role == NamespaceRole.OWNER || role == NamespaceRole.ADMIN
+                || roles.contains("SUPER_ADMIN") || roles.contains("SKILL_ADMIN"))) {
+            throw new DomainForbiddenException("error.forbidden");
+        }
+        if (write && !roles.contains("SKILL_ADMIN")) ownerAccess.assertCanWrite(skill, actor.userId(), roles);
+        // Serialize definition/report writes for the same version and reject mismatched coordinates.
+        var version = write ? versions.findByIdForUpdate(versionId) : versions.findById(versionId);
+        version.filter(v -> v.getSkillId().equals(skillId))
+                .orElseThrow(() -> new DomainNotFoundException("error.skill.version.notFound", versionId));
+    }
+
+    static void validateDefinition(Definition definition) {
+        if (definition == null || definition.cases() == null || definition.cases().isEmpty()
+                || definition.cases().size() > 50) throw invalid();
+        Set<String> ids = new HashSet<>();
+        for (Case item : definition.cases()) {
+            if (item == null || !identifier(item.id()) || !ids.add(item.id())
+                    || !text(item.prompt(), 4000) || !criteria(item.acceptance()) || !criteria(item.forbidden())) throw invalid();
+        }
+    }
+
+    static void validateReport(Suite suite, ImportReport report) {
+        if (suite == null || report == null || report.reportId() == null || !suite.id().equals(report.suiteId())
+                || !identifier(report.agent()) || !identifier(report.model()) || !identifier(report.engine())
+                || report.cases() == null || report.cases().size() != suite.definition().cases().size()) throw invalid();
+        Set<String> ids = new HashSet<>();
+        suite.definition().cases().forEach(item -> ids.add(item.id()));
+        for (CaseResult item : report.cases()) {
+            if (item == null || !ids.remove(item.caseId()) || item.repeats() < 1 || item.repeats() > 20
+                    || item.baselinePassed() < 0 || item.baselinePassed() > item.repeats()
+                    || item.skillPassed() < 0 || item.skillPassed() > item.repeats()) throw invalid();
+        }
+        if (!ids.isEmpty()) throw invalid();
+    }
+
+    private static boolean identifier(String value) {
+        return value != null && value.matches("[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}");
+    }
+
+    private static boolean text(String value, int max) {
+        return value != null && !value.isBlank() && value.length() <= max;
+    }
+
+    private static boolean criteria(List<String> values) {
+        return values != null && !values.isEmpty() && values.size() <= 12
+                && values.stream().allMatch(value -> text(value, 500));
+    }
+
+    private static DomainBadRequestException invalid() {
+        return new DomainBadRequestException("error.skill.eval.invalid");
+    }
+
+    private void record(PlatformPrincipal actor, long versionId, String action, UUID id, AuditRequestContext context) {
+        audit.record(actor.userId(), action, "SKILL_VERSION", versionId, null, context.clientIp(),
+                context.userAgent(), AuditDetail.of("evalId", id.toString()));
+    }
+}
