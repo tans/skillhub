@@ -38,7 +38,7 @@ unsupported Agent, use an absolute `--dir` selected by the user. Do not combine 
 `--scope` or `--agent`.
 
 After installation, run `list` with the same registry and Agent filter. Confirm the installed
-version and that both `SKILL.md` and `.skillcli/metadata.json` exist.
+version and that both `SKILL.md` and `.skicli/metadata.json` exist.
 
 ## Upgrade An Installed Skill
 

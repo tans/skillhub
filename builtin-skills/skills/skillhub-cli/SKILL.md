@@ -9,13 +9,17 @@ license: Apache-2.0
 
 Use the registry that supplied this guide to connect the current Agent and manage SkillHub packages with the first-party `skicli` CLI.
 
+## State Directory Compatibility
+
+New skicli releases use `~/.skicli/` and `.skicli/metadata.json`. Earlier releases use `~/.skillcli/` and `.skillcli/metadata.json`. Inspect the installed CLI version and use its actual paths. Do not automatically rename, merge, or adopt legacy state; preserve local files and complete pending operations with the previous release. Never overwrite old or upstream-managed installations. If the CLI still uses legacy paths, use those paths for its own read-only checks until the new release is available.
+
 ## Resolve The Registry
 
-Resolve `<registry>` once before composing commands. For an already installed Skill, use the `registry` recorded in its sibling `.skillcli/metadata.json`; that source is authoritative for later searches and upgrades. Otherwise resolve in this order:
+Resolve `<registry>` once before composing commands. For an already installed Skill, use the `registry` recorded in its sibling `.skicli/metadata.json`; that source is authoritative for later searches and upgrades. Otherwise resolve in this order:
 
 1. the absolute HTTP(S) registry explicitly selected by the user, including the base URL obtained by removing the trailing `/registry/skill.md` from the URL used to fetch this guide;
 2. `SKICLI_REGISTRY`;
-3. the `registry` field in `~/.skillcli/config.json`;
+3. the `registry` field in `~/.skicli/config.json`;
 4. `https://skillhub.minapp.xin`.
 
 Use only an absolute HTTP(S) URL. Treat `<registry>` below as a value to replace, not shell syntax or an environment variable.
@@ -39,7 +43,7 @@ If package metadata proves another owner or package, or the version output is un
 
 Only after the user separately confirms removal of that exact identified launcher may you use its package manager's supported uninstall command, refresh command lookup, and install the first-party CLI. Never unlink an executable directly, remove an identity-unknown or system-managed command, use elevated privileges, edit shell startup files, or delete a directory merely to take over the command. If the owner or package source cannot be proven, stop and give the user the resolved path and read-only findings.
 
-Replacing the executable must not replace the other tool's data. The first-party CLI updates only its own `registry` and `tokens` fields in its own `~/.skillcli` JSON files and preserves unknown fields owned by compatible tools. Do not replace the CLI with raw HTTP downloads: the CLI validates the resolved version, package fingerprint, destination ownership, and local changes. Leave the upstream `skillhub` executable and `~/.skillhub` state untouched; do not migrate or take over their installations automatically. Never rewrite or delete unknown fields in configuration or credential files.
+Replacing the executable must not replace the other tool's data. The first-party CLI updates only its own `registry` and `tokens` fields in its own `~/.skicli` JSON files and preserves unknown fields owned by compatible tools. Do not replace the CLI with raw HTTP downloads: the CLI validates the resolved version, package fingerprint, destination ownership, and local changes. Leave the upstream `skillhub` executable and `~/.skillhub` state untouched; do not migrate or take over their installations automatically. Never rewrite or delete unknown fields in configuration or credential files.
 
 Before using an operation or flag not shown in this Skill, inspect both live help surfaces for the selected CLI:
 
@@ -149,7 +153,7 @@ skicli upgrade @<namespace>/<slug> \
   --json
 ```
 
-Show the plan and ask before applying an available upgrade. The CLI uses `.skillcli/metadata.json` to retain the original source and updates selected Agent targets independently.
+Show the plan and ask before applying an available upgrade. The CLI uses `.skicli/metadata.json` to retain the original source and updates selected Agent targets independently.
 
 ## Completion Check
 
@@ -158,7 +162,7 @@ Report:
 - installed coordinate and version;
 - registry source;
 - Agent profile and installation directory;
-- whether `SKILL.md` and `.skillcli/metadata.json` exist;
+- whether `SKILL.md` and `.skicli/metadata.json` exist;
 - whether the current Agent session loaded the Skill, when observable;
 - whether another registry was queried;
 - any skipped connection, authentication, integrity, or local-change issue.
