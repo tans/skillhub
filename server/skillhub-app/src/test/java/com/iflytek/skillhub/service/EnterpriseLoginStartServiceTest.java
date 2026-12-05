@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -21,6 +22,8 @@ import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProp
 import com.iflytek.skillhub.domain.organization.Organization;
 import com.iflytek.skillhub.domain.organization.OrganizationRepository;
 import com.iflytek.skillhub.domain.organization.OrganizationStatus;
+import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
+import com.iflytek.skillhub.service.OrganizationOidcSelfLinkService.ActorProof;
 import java.net.URI;
 import java.time.Instant;
 import java.util.List;
@@ -71,12 +74,12 @@ class EnterpriseLoginStartServiceTest {
                 URI.create("https://idp.example.test/jwks"), null));
         when(redis.opsForValue()).thenReturn(values);
         service = new EnterpriseLoginStartService(connections, revisions, organizations, rollout,
-                oidc, new ObjectMapper(), redis);
+                oidc, new ObjectMapper().findAndRegisterModules(), redis);
     }
 
     @Test
     void startCreatesBoundTransactionAndPkceAuthorization() {
-        EnterpriseLoginStartService.StartResult result = service.start("conn-public", "/dashboard?tab=members");
+        EnterpriseLoginStartService.StartResult result = service.start("conn-public", "/dashboard?tab=members", false);
 
         assertThat(result.authorizationUri().toString())
                 .startsWith("https://idp.example.test/authorize?")
@@ -84,15 +87,83 @@ class EnterpriseLoginStartServiceTest {
                 .contains("client_id=client-1")
                 .contains("redirect_uri=https%3A%2F%2Fskillhub.example.test%2Fapi%2Fv1%2Fauth%2Fenterprise%2Fconn-public%2Fcallback")
                 .contains("code_challenge_method=S256")
-                .contains("state=" ).contains("nonce=").contains("code_challenge=");
+                .contains("state=").contains("nonce=").contains("code_challenge=")
+                .doesNotContain("prompt=", "max_age=");
         assertThat(result.transaction().returnTo()).isEqualTo("/dashboard?tab=members");
         assertThat(result.transaction().browserBinding()).isEqualTo(result.browserBinding());
         verify(values).set(any(), any(), eq(300L), any());
     }
 
     @Test
+    void switchAccountUsesFreshStateNonceAndPkceAndRequestsReauthentication() {
+        var original = service.start("conn-public", "/dashboard?tab=members", false);
+        var switched = service.start("conn-public", original.transaction().returnTo(), true);
+
+        assertThat(switched.authorizationUri().getQuery()).contains("prompt=login");
+        assertThat(switched.transaction().returnTo()).isEqualTo("/dashboard?tab=members");
+        assertThat(switched.transaction().state()).isNotEqualTo(original.transaction().state());
+        assertThat(switched.transaction().nonce()).isNotEqualTo(original.transaction().nonce());
+        assertThat(switched.transaction().codeVerifier()).isNotEqualTo(original.transaction().codeVerifier());
+        assertThat(switched.browserBinding()).isNotEqualTo(original.browserBinding());
+    }
+
+    @Test
+    void selfLinkRetainsTheActorAndRequiresFreshIdentityProviderAuthentication() {
+        when(connection.getAdapterKey()).thenReturn(LoginConnection.OIDC_ADAPTER_KEY);
+        var proof = new ActorProof("user-1", "membership-1", 4L, "session-proof",
+                Instant.parse("2026-11-30T10:40:00Z"));
+
+        var result = service.startSelfLink("conn-public", "org-1", "rev-1", proof);
+
+        assertThat(result.authorizationUri().getQuery()).contains("prompt=login", "max_age=0");
+        assertThat(result.transaction().selfLink()).isEqualTo(proof);
+        String state = result.transaction().state();
+        assertThat(state).matches("s[A-Za-z0-9_-]{43}");
+        verify(values).set(eq("skillhub:enterprise:oidc:self-link:tx:" + state), any(), eq(300L), any());
+        verify(values, never()).set(eq("skillhub:enterprise:oidc:tx:" + state), any(), eq(300L), any());
+        assertThat(result.transaction().returnTo()).isEqualTo("/dashboard/organizations");
+    }
+
+    @Test
+    void consumesEachStateFromItsOwnNamespaceAndRejectsTheWrongRecordPurpose() throws Exception {
+        var mapper = new ObjectMapper().findAndRegisterModules();
+        String state = "s" + "a".repeat(43);
+        String binding = "c".repeat(43);
+        var wrongPurpose = new EnterpriseLoginStartService.EnterpriseLoginTransaction(state, "conn-public",
+                "conn-1", "org-1", "rev-1", "nonce", "verifier", binding, "https://skillhub.example.test", "/", null);
+        when(redis.execute(any(DefaultRedisScript.class),
+                eq(List.of("skillhub:enterprise:oidc:self-link:tx:" + state)), eq(binding)))
+                .thenReturn(mapper.writeValueAsString(wrongPurpose));
+
+        assertThatThrownBy(() -> service.consume(state, binding)).isInstanceOf(IllegalStateException.class);
+        verify(redis, never()).execute(any(DefaultRedisScript.class),
+                eq(List.of("skillhub:enterprise:oidc:tx:" + state)), eq(binding));
+
+        String ordinaryStateStartingWithS = "s" + "b".repeat(42);
+        var ordinary = new EnterpriseLoginStartService.EnterpriseLoginTransaction(ordinaryStateStartingWithS,
+                "conn-public", "conn-1", "org-1", "rev-1", "nonce", "verifier", binding,
+                "https://skillhub.example.test", "/", null);
+        when(redis.execute(any(DefaultRedisScript.class),
+                eq(List.of("skillhub:enterprise:oidc:tx:" + ordinaryStateStartingWithS)), eq(binding)))
+                .thenReturn(mapper.writeValueAsString(ordinary));
+        assertThat(service.consume(ordinaryStateStartingWithS, binding)).isEqualTo(ordinary);
+    }
+
+    @Test
+    void selfLinkRejectsTheConnectionIfItsRevisionOrOrganizationChangedAfterPasswordVerification() {
+        when(connection.getAdapterKey()).thenReturn(LoginConnection.OIDC_ADAPTER_KEY);
+        var proof = new ActorProof("user-1", "membership-1", 4L, "session-proof", Instant.now());
+
+        assertThatThrownBy(() -> service.startSelfLink("conn-public", "org-1", "previous-revision", proof))
+                .isInstanceOf(DomainBadRequestException.class);
+        assertThatThrownBy(() -> service.startSelfLink("conn-public", "org-2", "rev-1", proof))
+                .isInstanceOf(DomainBadRequestException.class);
+        org.mockito.Mockito.verifyNoInteractions(revisions);
+    }
+
+    @Test
     void startDropsExternalReturnTo() {
-        EnterpriseLoginStartService.StartResult result = service.start("conn-public", "https://evil.example");
+        EnterpriseLoginStartService.StartResult result = service.start("conn-public", "https://example.invalid", false);
 
         assertThat(result.transaction().returnTo()).isEqualTo("/");
     }
@@ -101,9 +172,20 @@ class EnterpriseLoginStartServiceTest {
     void disabledRolloutDoesNotReadConnection() {
         rollout.setOidcLoginEnabled(false);
 
-        assertThatThrownBy(() -> service.start("conn-public", "/"))
+        assertThatThrownBy(() -> service.start("conn-public", "/", false))
                 .isInstanceOf(IllegalStateException.class);
         org.mockito.Mockito.verifyNoInteractions(connections);
+    }
+
+    @Test
+    void suspendedOrganizationCannotStartLoginUsingAnActiveConnection() {
+        Organization suspended = Organization.create("team", "Company", "owner", Instant.now());
+        suspended.suspend(Instant.now());
+        when(organizations.findById("org-1")).thenReturn(Optional.of(suspended));
+
+        assertThatThrownBy(() -> service.start("conn-public", "/", false))
+                .isInstanceOf(IllegalStateException.class);
+        verify(oidc, never()).metadata(any());
     }
 
     @Test

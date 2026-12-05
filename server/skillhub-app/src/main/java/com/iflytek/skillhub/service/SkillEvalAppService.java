@@ -78,7 +78,7 @@ public class SkillEvalAppService {
         Skill skill = skills.findById(skillId).orElseThrow(() -> new DomainNotFoundException("error.skill.notFound", skillId));
         Set<String> roles = actor.platformRoles() == null ? Set.of() : actor.platformRoles();
         NamespaceRole role = memberships == null ? null : memberships.get(skill.getNamespaceId());
-        if (!(skill.getOwnerId().equals(actor.userId()) || role == NamespaceRole.OWNER || role == NamespaceRole.ADMIN
+        if (!(ownerAccess.isResponsible(skill, actor.userId()) || role == NamespaceRole.OWNER || role == NamespaceRole.ADMIN
                 || roles.contains("SUPER_ADMIN") || roles.contains("SKILL_ADMIN"))) {
             throw new DomainForbiddenException("error.forbidden");
         }

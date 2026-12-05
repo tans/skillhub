@@ -7,8 +7,9 @@
 ### CLI 设备授权地址
 
 `skillhub login --no-open --registry https://skills.example.com` 先按 `--token`、
-`SKILLHUB_TOKEN`、该 registry 已保存凭据的顺序解析 Token。仅在未解析到 Token 时
-进入设备码授权；已解析的 Token 若验证失败，不会自动回退到设备码流程。`--no-open`
+`SKILLHUB_TOKEN`、该 registry 已保存凭据的顺序解析 Token。未解析到 Token 时进入设备码授权；
+已保存凭据收到 HTTP 401 时，CLI 会报告并继续进入设备码授权，新登录成功前不删除旧凭据。
+显式提供的 Token 被拒绝时不会自动替换，CLI 会指出来源并说明如何去掉它后重试；`--no-open`
 只禁止自动打开浏览器，不会跳过 Token 解析。
 
 设备码流程中，CLI 请求 `/api/v1/auth/device/code`，用户打开返回的 `/device` 页面并登录、确认授权，
@@ -262,8 +263,9 @@ Sentinel 配置优先于 Cluster 和单机 `host`/`port`。在 Kubernetes 等 Se
   - Web 和后端都支持运行时环境变量注入，不需要为每个环境重建镜像；S3/OSS 的
     `SKILLHUB_STORAGE_S3_*` 变量会透传到 server
 - `.env.release.example`
-  - 运行时变量模板
+  - 运行时变量模板（`API_PORT` 默认 8080、`WEB_PORT` 默认 80，均可按主机端口规划覆盖）
   - 包含镜像名、镜像版本、端口、数据库凭证、外部 OSS、站点公网地址和首登管理员参数
+  - 交接与移除转换开关默认开启（`SKILLHUB_HANDOVER_ENABLED`、`SKILLHUB_OWNERSHIP_CONVERSION_ENABLED`），详见 8.4
 - `scripts/validate-release-config.sh`
   - 在启动前校验 `.env.release`
   - 可提前拦截占位值、URL 格式错误、缺失的 OSS 凭据、危险的明文默认值
@@ -673,6 +675,80 @@ Compose 使用 override 注入这些后端环境变量。Kubernetes 可通过 Se
 
 这一阶段的激活仅选定连接版本。匿名企业登录入口仍需后续登录功能启用。关闭管理开关会停止连接写入和探测，保留组织功能和已保存的版本。
 
+### 8.2 企业 OIDC 登录试点
+
+员工登录有独立试点开关和组织名单。后端的 `SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI` 使用外部 HTTPS 地址，子路径部署时包含与 Web 一致的前缀。身份源登记该公开地址下的 `/api/v1/auth/enterprise/{publicHandle}/callback`。
+
+员工从组织登录发起认证，返回后会看到组织和企业账号。即使身份源复用已有登录会话，也要在 SkillHub 点击「继续登录」才建立会话。「换个账号」会请求身份源重新认证，取消会保留未使用的首登预授权。试点配置和验收边界见 [企业 OIDC 登录设计](../openspec/changes/enterprise-identity-r1c-oidc-login/design.md)。
+
+对于已由 SCIM 供给、尚未登录的员工，身份管理员（`IDENTITY_ADMIN`）可在组织的目录管理页打开「OIDC 首次登录」。选择员工及已启用的组织 OIDC 连接，填写身份源为该客户端签发的精确 `sub` 值。请从身份源核对该值，邮箱、用户名和 SCIM `externalId` 都不能代替此项核对。登记有误时，可在员工首登前撤销。
+
+登记前核对页面显示的活动 issuer 和客户端 ID。如果连接配置在选中后更新，请重新选择并核对新版本，再提交。暂停或移除目录员工、关闭目录供给后，身份管理员仍可在此撤销尚未使用的登记。SCIM 恢复已绑定员工时沿用其原有账号，员工可以在组织和账号仍有效时重新登录。
+
+撤销会保留记录。同一连接及 issuer 下已撤销的 `sub` 无法再次登记，确认撤销前应核对身份源。滚动升级时，等所有处理 OIDC 登录的后端实例均支持 V139 后再开始登记。首登产生 `CONSUMED` 状态后，旧版本无法读取该状态，回退前需评估这些记录。
+
+员工从所选连接完成认证并确认后，SkillHub 激活这条原有目录成员记录。要开通私有 Skill，管理员还需预览并应用相应的群组到 Namespace 的授权映射。员工移组后，再次预览并应用以收回目录授予的权限，独立手工授权继续生效。
+
+#### 8.2.1 企业员工接入试点操作手册
+
+试点前由发布负责人和组织所有者确认组织 ID、身份管理员、密钥管理员、目录来源负责人、Namespace 管理员、合成验收账号、观察窗口及停止负责人。记录候选版本、部署前各实例的有效配置以及数据库备份和恢复验证结果。实际企业试点的组织、负责人、账号和窗口待确认。放行标准见[企业身份实施路线图](../openspec/changes/enterprise-identity-platform/rollout-plan.md)。
+
+V140 为 `identity_session_origin` 增加按组织和登录连接查询最近认证时间的索引。PostgreSQL 在创建索引期间允许读取，但会阻塞该表的写入。企业会话历史较多时，先在相近数据量的副本上测量迁移耗时，再安排低流量升级窗口。
+
+##### 配置并启用
+
+1. 部署候选版本并确认全部服务端和 Web 实例已更新。确认身份核心已按独立流程进入 `ACTIVE`，旧登录仍可使用，服务端健康，且启用前可通过既有管理员会话管理组织。
+2. 后端注入 `SKILLHUB_ENTERPRISE_OIDC_ENABLED=true`、`SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED=true`、`SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI` 和 `SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST`。目录使用 `SKILLHUB_IDENTITY_DIRECTORY_ENABLED=true`、`SKILLHUB_IDENTITY_DIRECTORY_GROUPS_ENABLED=true`、`SKILLHUB_IDENTITY_DIRECTORY_ORGANIZATION_ALLOWLIST`。两个名单均加入试点组织 ID，并保留已批准的既有组织。Web 运行时设 `SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED=true`。
+
+   Compose 通过 override 向 `server` 和 `web` 注入对应变量。Helm 使用 `server.extraEnv` 和 `web.extraEnv`，机密采用部署系统的 Secret 注入。滚动更新实例，从外部 HTTPS 入口核对 Web 的 `runtime-config.js`，并确认试点组织和范围外组织的登录、目录入口符合预期。参考[服务端配置绑定](../server/skillhub-app/src/main/resources/application.yml)、[Web 运行时配置](../web/docker-entrypoint.d/30-runtime-config.sh)和 [Helm 配置](../charts/skillhub/values.yaml)。
+
+3. 在组织内为每个身份源分别建立 OIDC 连接和独立保密客户端。启用 Authorization Code、PKCE S256 及 `openid profile email`，登记连接返回的精确 HTTPS 回调。核对发现文档的 `issuer`、授权端点、Token 端点和 JWKS，确保浏览器与服务端均能验证相应证书及主机名。Keycloak 使用 realm 的发行方。Casdoor 使用其发现文档返回的发行方，并在应用中检查实际签发的 `sub`。私网身份源使用确切主机名加入允许名单。密钥管理员录入 client secret，身份管理员探测并激活。参阅 [Keycloak OIDC endpoints](https://www.keycloak.org/securing-apps/oidc-layers) 和 [Casdoor OIDC client](https://casdoor.org/docs/how-to-connect/oidc-client/)。
+   企业登录使用组织连接的发现文档和 Token 端点。客户端须支持通过表单提交 client secret（`client_secret_post`），并返回可使用发现文档中 JWKS 验签的 ID Token。参考[企业登录协议适配器](../server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/connection/oidc/OidcLoginProtocolClient.java)。
+4. 在组织目录页面创建并激活专用入站 SCIM 连接，将连接的 SCIM 基址及初始令牌交给目录负责人。在验收中使用专用 SCIM 来源和合成员工，登记 `externalId`、来源、成员 ID 和测试群组。以该客户端实签的 `sub` 和当前活动连接版本在「员工」页登记首登。预授权所用身份源、客户端和 subject 必须取自同一次核对。
+
+##### 观察和验收
+
+1. 针对每个身份源，从员工页核对目录成员和待首登状态。用独立浏览器会话在身份源实际认证并在 SkillHub 确认。核对原成员 ID、账号关联和会话用户 ID，注销再登录后仍为同一账号。记录连接 ID、活动版本、成员 ID、请求 ID、时间及结果，保存脱敏证据。
+2. 建立群组到 Namespace 的映射并预览。核对员工页中的目录群组和待应用影响，确认后应用，再从员工页和私有 Skill 的实际读请求核对授权。移组后再次预览，核对目录事实已变、已应用权限仍待收回。预览过期或报冲突时重新生成并核对，再应用和复查。用原员工会话读取两个私有 Skill，确认目录授权收回后，只有独立手工授权覆盖的访问仍生效。
+3. 从原 SCIM 来源暂停已关联员工，检查员工页状态、既有会话的受保护请求与新的登录请求。恢复同一 SCIM 资源后再次验证成员 ID 和会话用户 ID。暂停 OIDC 连接，确认其登录入口和新认证受阻，恢复连接后再次核对登录。另用尚未首登的合成成员验证关闭目录供给后仍可撤销待用登记。
+4. 观察窗口内记录登录拒绝、异常身份合并、会话权限仍存、跨组织访问、意外授权变更、SCIM 错误和映射失败。出现越权、账号冲突、身份或授权漂移、撤权失败时立即停止扩大名单并执行止损。用组织、连接、成员和请求 ID 关联审计与应用日志。避免在证据中保存密码、令牌、授权码和完整身份声明。
+
+##### 停止、回退与授权回收
+
+1. 暂停受影响的 OIDC 连接并停止发送新员工首登通知，验证新登录受阻。需要按组织关闭入口时，从后端企业 allowlist 中移除该组织并滚动应用。需要全局停止企业登录时关闭 `SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED`。只有所有组织均退出时才关闭共享 Web 入口。用组织外及仍在试点的账号分别核对实际范围。
+2. 停止常规上游写入，按来源暂停需要立即停止访问的成员，核对已登录会话的受保护请求。逐个撤销未使用的首登登记，保留已有身份关联及审计记录。目录供给关闭后，身份管理员仍可撤销待用登记。
+3. 保持目录连接和映射处于活动状态，由目录负责人从试点群组移除试点员工。预览并显式应用对应映射，核对目录授权已撤回、现存手工授权符合预期，再停用映射或目录连接。若试点映射永久退役，可由有权管理员归档映射并核查归档记录中的撤权结果。然后从目录 allowlist 中移除试点组织，撤销试点 SCIM 凭据与身份源客户端密钥，核对连接停用及凭据失效。参考[映射操作](../server/skillhub-app/src/main/java/com/iflytek/skillhub/service/organization/NamespaceEntitlementAppService.java)。
+4. 按发布记录恢复开关和名单并复查有效配置。应用镜像回退前检查数据库兼容性及本节所述 V139 `CONSUMED` 状态。发现不兼容时，使用当前候选执行配置回退，另按审批执行数据恢复方案。保留数据库和审计证据，记录恢复批准、实际执行及操作后的访问验证结果。
+
+### 8.3 组织 OIDC 首次绑定
+
+服务端的 `SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED` 默认关闭。要在组织 OIDC 试点启用员工本人绑定，沿用该试点的组织名单、OIDC 登录开关及 ACTIVE 身份核心，为服务端单独配置此开关。滚动升级时，待服务端和 Web 全部完成更新后再启用。需要回退时先关闭该开关，正在进行的绑定会失效，已建立的绑定沿用现有登录规则。
+
+「我的组织」只向符合试点条件且有可用 OIDC 连接和本地密码的有效成员展示「绑定企业账号」。员工从该入口选择连接，重新验证 SkillHub 密码并完成企业身份源认证。确认后保留当前 SkillHub 会话，下次可使用所关联的组织身份登录。绑定要求身份源在签名的 ID Token 中返回本次重新认证的 `auth_time`。现阶段使用其他登录方式且没有本地密码的员工继续使用已有账号登录流程。
+
+### 8.4 Skill 交接与成员离开后的责任转换
+
+应用本身的两个开关仍默认 `false`（裸跑 jar 时行为不变），但**发布清单已经开启**：
+`compose.release.yml`（`${SKILLHUB_HANDOVER_ENABLED:-true}`）、Helm 的
+`server.handoverEnabled` / `server.ownershipConversionEnabled`（默认 `true`）、以及
+`deploy/k8s/base` 的 ConfigMap。需要保持旧行为时在对应清单里显式设为 `false`。
+
+| 环境变量 | 用途 |
+|---|---|
+| `SKILLHUB_HANDOVER_ENABLED` | 应用默认 `false`，发布清单默认 `true`。开启后浏览器会话可以发起、接受、拒绝和撤销 Skill 交接。Token 始终不允许。 |
+| `SKILLHUB_OWNERSHIP_CONVERSION_ENABLED` | 应用默认 `false`，发布清单默认 `true`。开启后后台任务才会把移除成员登记的责任真正转换。关闭时只登记不转换，登记产生的临时限制仍然生效。 |
+| `SKILLHUB_OWNERSHIP_CONVERSION_BATCH_SIZE` | 默认 `50`。每轮处理的登记项上限。 |
+| `SKILLHUB_OWNERSHIP_CONVERSION_INTERVAL_MS` | 默认 `60000`。两轮之间的固定间隔。 |
+| `SKILLHUB_OWNERSHIP_CONVERSION_INITIAL_DELAY_MS` | 默认 `30000`。启动后首次执行前的延迟。 |
+
+升级不会转换任何历史 Skill：所有者已不是成员的历史记录保持用户所有，出现在命名空间管理的「责任待处理」列表里，由 OWNER/ADMIN 或 SUPER_ADMIN 显式处理并留审计。转换只处理移除事件登记时列出的记录，且只在 `ownership_revision` 未变化时生效。
+
+已有部署升级到带本节点的版本时，转换开关会在启动后约 30 秒开始处理积压的移除登记，每 60 秒一批、每批 50 项。升级前先看命名空间成员页的「责任转换进度」了解待处理量；不希望自动处理时，在升级前把 `SKILLHUB_OWNERSHIP_CONVERSION_ENABLED` 设为 `false`，观察完登记量再打开。
+
+**回滚边界**：只要还没有任何 `ownership_type = 'NAMESPACE'` 的 Skill，回退到旧版本二进制是安全的。一旦出现第一条命名空间所有的 Skill，旧二进制不再受支持（它假设 `owner_id` 永远非空）；此时受支持的回退方式是在当前二进制上关闭这两个开关，已转换的记录仍然可读。
+
+下载链接不受交接影响：移除或交接前签发的预签名 URL 在 `SKILLHUB_STORAGE_S3_PRESIGN_EXPIRY`（默认 `PT10M`）内仍可用，之后的新请求按当前授权判断。
+
 ## 9 裸金属上线清单
 
 推荐顺序：
@@ -687,6 +763,7 @@ Compose 使用 override 注入这些后端环境变量。Kubernetes 可通过 Se
    - 按云厂商 OSS / S3 兼容参数填写 `SKILLHUB_STORAGE_S3_*`
    - 设置非默认的 `POSTGRES_PASSWORD`
    - 模板默认已开启首登管理员，务必将 `BOOTSTRAP_ADMIN_PASSWORD` 改为强密码
+   - 交接与移除转换默认开启；不需要时设置 `SKILLHUB_HANDOVER_ENABLED=false` / `SKILLHUB_OWNERSHIP_CONVERSION_ENABLED=false`
 3. 启动前校验
    - 运行 `make validate-release-config`
    - 确认没有 `replace-me`、`change-this-*`、`ChangeMe!2026` 之类的占位值
@@ -857,7 +934,94 @@ SkyWalking 中没有被保留的 Trace。这是头部采样的预期行为。
 - `scripts/verify-scanner.sh`
 - `docs/security-scanning.md`
 
-## 12 数据迁移
+## 12 SCIM 2.0 组织目录
+
+SCIM 是组织目录的 provisioning 接口，与 OIDC、OAuth、CAS、LDAP 登录连接分开配置。
+支持同步 Users 和直接用户群组。Directory Connection 默认关闭，并且必须同时满足 `SKILLHUB_IDENTITY_DIRECTORY_ENABLED=true` 和组织 allowlist。
+
+启用方式（仅用于隔离测试组织）：
+
+```bash
+export SKILLHUB_IDENTITY_DIRECTORY_ENABLED=true
+export SKILLHUB_IDENTITY_DIRECTORY_ORGANIZATION_ALLOWLIST=<test-organization-id>
+```
+
+使用发布版 Docker Compose 时，将上述变量写入 `.env.release`，并用部署时的 `--env-file` 参数加载。配置变更需重建 Server 容器才会生效。默认两项开关均关闭。
+
+### 12.1 SCIM Users
+
+请求边界默认值如下，可按部署环境收紧：
+
+| 配置 | 默认值 | 作用 |
+|---|---:|---|
+| `SKILLHUB_IDENTITY_DIRECTORY_MAX_REQUEST_BYTES` | `65536` | SCIM 写请求字节上限。Users 校验 Content-Length，Groups 同时校验实际字节数 |
+| `SKILLHUB_IDENTITY_DIRECTORY_MAX_FIELD_LENGTH` | `256` | externalId、userName、群组显示名及资料字段的长度上限 |
+| `SKILLHUB_IDENTITY_DIRECTORY_MAX_FILTER_LENGTH` | `512` | filter 表达式长度上限 |
+| `SKILLHUB_IDENTITY_DIRECTORY_MAX_PATCH_OPERATIONS` | `32` | 单次 PATCH 操作数上限 |
+| `SKILLHUB_IDENTITY_DIRECTORY_MAX_PAGE_COUNT` | `100` | 单页最多返回的资源数 |
+| `SKILLHUB_IDENTITY_DIRECTORY_MAX_START_INDEX` | `10000` | 最大 SCIM 起始位置 |
+
+组织管理员在组织详情创建并激活 Directory Connection 后，复制 SCIM endpoint 和一次性
+bootstrap token。Token 只在创建或轮换响应中展示一次；数据库、审计和日志只保存哈希、版本
+和提示信息。暂停连接会立即拒绝 SCIM 请求；轮换后旧 token 立即失效。
+
+资源更新返回 `ETag`，外部目录更新 `PUT`、`PATCH`、`DELETE` 时应回传 `If-Match`。
+版本不匹配返回 `412`，避免旧事件覆盖新资料。重复创建同一 `externalId` 会复用同一目录
+membership，不会创建平台账号、登录绑定或 Namespace 权限。
+
+本地可重复验收使用：
+
+```bash
+SCIM_BASE_URL="<directory-connection-scim-v2-url>" \
+SCIM_TOKEN="<one-time-token>" \
+./scripts/scim-user-lifecycle-fixture.sh
+```
+
+脚本覆盖 ServiceProviderConfig、Users create/list/filter/replay/replace/PATCH/deactivate，
+不会打印 token；验收完成后应暂停或禁用测试连接并清理临时组织和容器。该脚本是一次性
+SCIM 客户端 fixture，不代表已经完成 OIDC 登录或厂商通讯录接入。
+
+### 12.2 SCIM Groups 试点
+
+沿用 Users 的 SCIM base URL、组织 allowlist 和活跃目录连接。在部署配置中添加
+`SKILLHUB_IDENTITY_DIRECTORY_GROUPS_ENABLED=true` 后，已授权的目录客户端会在
+`/ResourceTypes` 和 `/Schemas` 看到 Group。该开关默认关闭。
+
+先同步 Users，再向 `/Groups` 提交群组。`members[].value` 使用 SkillHub 返回的 User ID。
+客户端可传稳定的 `externalId` 用于创建重试。群组可改名、同名查询及分页，客户端可用
+`excludedAttributes=members` 获取轻量列表，用 `count=0` 获取满足筛选条件的总数。
+更新和删除时回传 `ETag` 作为 `If-Match`，避免并发覆盖。
+
+`SKILLHUB_IDENTITY_DIRECTORY_MAX_GROUP_MEMBERS` 默认 `1000`，支持 `1–1000`。Groups 写入同时
+受上表的请求体和 PATCH 操作数上限约束。请求没有 Content-Length 时仍按实际字节数限制。
+目录用户暂停时保留群组关系，Users DELETE 会清理该用户的群组关系并更新受影响的版本。
+关闭 Groups 开关可回退群组接口，已有群组仍保留，Users DELETE 继续清理成员关系。
+群组记录提供目录归属，Namespace 授权需要后续显式映射。
+
+本地使用隔离 PostgreSQL 和 Spring 测试有界验收，命令见
+[SCIM Groups OpenSpec](../openspec/changes/enterprise-identity-p2-scim-groups/README.md)。
+
+### 12.3 飞书目录对账试点
+
+使用飞书中国站企业自建应用，为一个普通通讯录用户组授予只读权限。组内仅支持直属用户，
+当前支持最多 100 人，应用的通讯录授权范围须显式包含该组。先在飞书后台发布应用权限，
+再为 SkillHub 服务配置以下变量。凭证由部署 secret 提供。飞书 OAuth 登录沿用自己的应用配置。
+
+| 变量 | 默认值 | 用途 |
+| --- | --- | --- |
+| `SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ENABLED` | `false` | 开启飞书目录试点 |
+| `SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ORGANIZATION_ID` | 空 | 唯一允许接入的 SkillHub 组织 ID |
+| `SKILLHUB_IDENTITY_FEISHU_DIRECTORY_APP_ID` | 空 | 飞书企业自建应用 ID |
+| `SKILLHUB_IDENTITY_FEISHU_DIRECTORY_APP_SECRET` | 空 | 飞书企业自建应用凭证 |
+
+身份管理员在组织详情添加用户组 ID。保存前验证实际读取权限。启用后点击「预览变更」，
+核对差异再点击「应用变更」。预览在 15 分钟后失效。范围变化或分页读取失败会保留原有数据，
+组员移出只清除该来源的组员关系。应用不授予 Namespace 权限。
+
+暂停来源或关闭试点开关可以停止对账并保留数据。数据库应用 V137 并创建飞书连接后，
+旧镜像可能无法读取 `FEISHU` 协议记录。回退试点应在支持 V137 的镜像上关闭开关。
+
+## 13 数据迁移
 
 Flyway 仍是唯一 schema 变更入口：
 

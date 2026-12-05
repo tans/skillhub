@@ -4,8 +4,11 @@ import { Link, useParams, useNavigate, useRouterState, useSearch } from '@tansta
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowUpCircle, Boxes, ChevronDown, ChevronUp, Clock, Folder, Globe, Lock, RefreshCw, ShieldCheck, Terminal, User, Users } from 'lucide-react'
 import { SkillInstructions } from '@/features/skill/skill-instructions'
+import { useCrossSourceTwin } from '@/features/skill/cross-source-twin'
+import { CrossSourceTwinNotice } from '@/features/skill/cross-source-twin-notice'
 import { MarkdownRenderer } from '@/features/skill/markdown-renderer'
 import { SkillVisibilityDialog } from '@/features/skill/skill-visibility-dialog'
+import { SkillHandoverPanel } from '@/features/skill/skill-handover-panel'
 import { SkillAvatar } from '@/features/skill/skill-avatar'
 import { SkillAvatarTakedown } from '@/features/skill/skill-avatar-takedown'
 import { resolvePackageRelativeLink } from '@/features/skill/package-relative-link'
@@ -137,6 +140,7 @@ export function SkillDetailPage() {
   const navigate = useNavigate()
   const location = useRouterState({ select: (s) => s.location })
   const search = useSearch({ from: '/space/$namespace/$slug' })
+  const skillId = search.skillId
   const queryClient = useQueryClient()
   const [reportDialogOpen, setReportDialogOpen] = useState(false)
   const [reportReason, setReportReason] = useState('')
@@ -180,9 +184,9 @@ export function SkillDetailPage() {
   const detailQueriesEnabled = isSkillDetailQueriesEnabled(skillDeleted)
   const qns = detailQueriesEnabled ? namespace : ''
   const qslug = detailQueriesEnabled ? slug : ''
-  const { data: skill, isLoading: isLoadingSkill, isFetching: isFetchingSkill, error: skillError } = useSkillDetail(qns, qslug, detailQueriesEnabled)
+  const { data: skill, isLoading: isLoadingSkill, isFetching: isFetchingSkill, error: skillError } = useSkillDetail(qns, qslug, detailQueriesEnabled, skillId)
   const skillReady = detailQueriesEnabled && Boolean(skill) && !isLoadingSkill && !isFetchingSkill && !skillError
-  const { data: versions } = useSkillVersions(qns, qslug, skillReady)
+  const { data: versions } = useSkillVersions(qns, qslug, skillReady, skillId)
   const { data: promotionState, isLoading: isLoadingPromotionState, error: promotionStateError } = usePromotionSourceState(
     skill?.id ?? 0,
     skillReady && Boolean(user) && namespace !== 'global' && Boolean(skill?.canManageLifecycle || skill?.canSubmitPromotion || isPromotionAdmin),
@@ -204,7 +208,7 @@ export function SkillDetailPage() {
   const selectedMetadata = selectedVersion === ownerPreviewVersion?.version ? ownerPreviewVersion
     : selectedVersion === publishedVersion?.version ? publishedVersion
       : selectedVersion === headlineVersion?.version ? headlineVersion : null
-  const { data: selectedVersionDetail, error: versionDetailError, isLoading: versionDetailLoading, refetch: retryVersionDetail } = useSkillVersionDetail(qns, qslug, selectedVersion, skillReady)
+  const { data: selectedVersionDetail, error: versionDetailError, isLoading: versionDetailLoading, refetch: retryVersionDetail } = useSkillVersionDetail(qns, qslug, selectedVersion, skillReady, skillId)
   const unavailableVersion = Boolean(requestedVersion && versionDetailError instanceof ApiError && [403, 404].includes(versionDetailError.status))
   const selectedVersionEntry = versions?.find((version) => version.version === selectedVersion)
     ?? (selectedVersionDetail ? { ...selectedVersionDetail, downloadAvailable: false, syncRevision: undefined } : undefined)
@@ -213,9 +217,9 @@ export function SkillDetailPage() {
   const selectedSummary = selectedMetadata?.summary ?? historicalMetadata.summary ?? skill?.summary
   const showingUnpublishedPreview = selectedVersionEntry != null && selectedVersionEntry.status !== 'PUBLISHED'
 
-  const { data: files, isLoading: filesLoading, error: filesError, refetch: retryFiles } = useSkillFiles(qns, qslug, selectedVersion, skillReady && !unavailableVersion)
+  const { data: files, isLoading: filesLoading, error: filesError, refetch: retryFiles } = useSkillFiles(qns, qslug, selectedVersion, skillReady && !unavailableVersion, skillId)
   const documentationPath = resolveDocumentationFilePath(files)
-  const { data: readme, error: readmeError } = useSkillReadme(qns, qslug, selectedVersion, documentationPath, skillReady && !unavailableVersion)
+  const { data: readme, error: readmeError } = useSkillReadme(qns, qslug, selectedVersion, documentationPath, skillReady && !unavailableVersion, skillId)
   const renderedDocumentation = historicalMetadata.overview ?? readme
   useEffect(() => {
     setIsOverviewExpanded(false)
@@ -243,16 +247,17 @@ export function SkillDetailPage() {
     qslug,
     selectedVersion,
     previewNode?.path || null,
-    previewDialogOpen && !!previewNode && skillReady
+    previewDialogOpen && !!previewNode && skillReady,
+    skillId
   )
-  const { data: diffSourceDetail } = useSkillVersionDetail(qns, qslug, diffSourceVersion ?? undefined, skillReady)
-  const { data: diffCompareDetail } = useSkillVersionDetail(qns, qslug, diffCompareVersion ?? undefined, skillReady)
-  const { data: diffSourceFiles } = useSkillFiles(qns, qslug, diffSourceVersion ?? undefined, skillReady)
-  const { data: diffCompareFiles } = useSkillFiles(qns, qslug, diffCompareVersion ?? undefined, skillReady)
+  const { data: diffSourceDetail } = useSkillVersionDetail(qns, qslug, diffSourceVersion ?? undefined, skillReady, skillId)
+  const { data: diffCompareDetail } = useSkillVersionDetail(qns, qslug, diffCompareVersion ?? undefined, skillReady, skillId)
+  const { data: diffSourceFiles } = useSkillFiles(qns, qslug, diffSourceVersion ?? undefined, skillReady, skillId)
+  const { data: diffCompareFiles } = useSkillFiles(qns, qslug, diffCompareVersion ?? undefined, skillReady, skillId)
   const diffSourceDocumentationPath = resolveDocumentationFilePath(diffSourceFiles)
   const diffCompareDocumentationPath = resolveDocumentationFilePath(diffCompareFiles)
-  const { data: diffSourceReadme } = useSkillReadme(qns, qslug, diffSourceVersion ?? undefined, diffSourceDocumentationPath, skillReady)
-  const { data: diffCompareReadme } = useSkillReadme(qns, qslug, diffCompareVersion ?? undefined, diffCompareDocumentationPath, skillReady)
+  const { data: diffSourceReadme } = useSkillReadme(qns, qslug, diffSourceVersion ?? undefined, diffSourceDocumentationPath, skillReady, skillId)
+  const { data: diffCompareReadme } = useSkillReadme(qns, qslug, diffCompareVersion ?? undefined, diffCompareDocumentationPath, skillReady, skillId)
   const governanceVisible = hasRole('SKILL_ADMIN') || hasRole('SUPER_ADMIN')
   const canHideSkill = hasRole('SUPER_ADMIN')
   const isPendingPreview = skill?.resolutionMode === 'OWNER_PREVIEW' && headlineVersion?.status === 'PENDING_REVIEW'
@@ -375,6 +380,7 @@ export function SkillDetailPage() {
   const archiveMutation = useArchiveSkill()
   const unarchiveMutation = useUnarchiveSkill()
   const deleteSkillMutation = useDeleteSkill()
+  const crossSourceTwin = useCrossSourceTwin(skill ? { slug: skill.slug, namespace: skill.namespace } : undefined)
   const deleteVersionMutation = useDeleteSkillVersion()
   const withdrawReviewMutation = useWithdrawSkillReview()
   const rereleaseVersionMutation = useRereleaseSkillVersion()
@@ -438,8 +444,9 @@ export function SkillDetailPage() {
     }
     if (!previewNode || !selectedVersion) return
     const cleanNamespace = namespace.startsWith('@') ? namespace.slice(1) : namespace
+    const selection = skillId == null ? '' : `&skillId=${skillId}`
     const url = buildApiUrl(
-      `${WEB_API_PREFIX}/skills/${cleanNamespace}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(selectedVersion)}/file?path=${encodeURIComponent(previewNode.path)}`
+      `${WEB_API_PREFIX}/skills/${cleanNamespace}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(selectedVersion)}/file?path=${encodeURIComponent(previewNode.path)}${selection}`
     )
     // Set download attribute to the original filename so the browser saves it correctly
     const link = document.createElement('a')
@@ -462,17 +469,24 @@ export function SkillDetailPage() {
 
     try {
       const cleanNamespace = namespace.startsWith('@') ? namespace.slice(1) : namespace
+      const selection = skillId == null ? '' : `?skillId=${skillId}`
       triggerBrowserDownload(
-        buildApiUrl(`${WEB_API_PREFIX}/skills/${cleanNamespace}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(selectedVersionEntry.version)}/download`),
+        buildApiUrl(`${WEB_API_PREFIX}/skills/${cleanNamespace}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(selectedVersionEntry.version)}/download${selection}`),
       )
-      incrementSkillDownloadCount(queryClient, { namespace, slug })
-      queryClient.invalidateQueries({ queryKey: ['skills', namespace, slug] })
-      queryClient.invalidateQueries({ queryKey: ['skills', 'my'] })
-      queryClient.invalidateQueries({ queryKey: ['skills', 'stars'] })
-      queryClient.invalidateQueries({ queryKey: ['skills', 'search'] })
     } catch (error) {
       toast.error(t(resolveSkillActionErrorTitle('download')), error instanceof Error ? error.message : '')
+      return
     }
+
+    try {
+      incrementSkillDownloadCount(queryClient, { namespace, slug })
+    } catch (error) {
+      console.error('Failed to update the cached download count', error)
+    }
+    void queryClient.invalidateQueries({ queryKey: ['skills', namespace, slug] })
+    void queryClient.invalidateQueries({ queryKey: ['skills', 'my'] })
+    void queryClient.invalidateQueries({ queryKey: ['skills', 'stars'] })
+    void queryClient.invalidateQueries({ queryKey: ['skills', 'search'] })
   }
 
   const requireLogin = () => {
@@ -776,7 +790,7 @@ export function SkillDetailPage() {
     navigate({
       to: '/space/$namespace/$slug/compare',
       params: { namespace, slug },
-      search: { from: version, to: compareVersion },
+      search: { from: version, to: compareVersion, skillId },
     })
   }
 
@@ -869,7 +883,11 @@ export function SkillDetailPage() {
     return (
       <div className="text-center py-20 animate-fade-up">
         <h2 className="text-2xl font-bold font-heading mb-2">{t('skillDetail.accessDenied')}</h2>
-        <p className="text-muted-foreground">{t('skillDetail.accessDeniedDesc')}</p>
+        {/* The server explains the specific reason, e.g. that access ended when the owner left the namespace. */}
+        <p className="text-muted-foreground">
+          {(skillError instanceof ApiError && skillError.status === 403 && skillError.serverMessage)
+            || t('skillDetail.accessDeniedDesc')}
+        </p>
       </div>
     )
   }
@@ -1034,6 +1052,8 @@ export function SkillDetailPage() {
           <span>{t(unavailableVersion ? 'skillDetail.versionUnavailable' : showingUnpublishedPreview ? 'skillDetail.viewingUnpublishedVersion' : selectedVersion !== publishedVersion?.version ? 'skillDetail.viewingHistoricalVersion' : 'skillDetail.viewingVersion', { version: selectedVersion })}</span>
           {publishedVersion && selectedVersion !== publishedVersion.version && <Button variant="outline" size="sm" data-analytics-id="skill.version.latest" onClick={() => showVersion(publishedVersion.version === headlineVersion?.version ? undefined : publishedVersion.version)}>{t('skillDetail.returnLatestPublished')}</Button>}
         </div>}
+        {crossSourceTwin.data ? <CrossSourceTwinNotice twin={crossSourceTwin.data} /> : null}
+
         <Tabs value={activeTab} onValueChange={(value) => setTabState({ version: selectedVersion, value })}>
           <TabsList className="max-w-full flex-wrap h-auto">
             <TabsTrigger ref={overviewTabRef} data-analytics-id="skill.overview.tab" value="readme">{t('skillDetail.tabOverview')}</TabsTrigger>
@@ -1110,7 +1130,7 @@ export function SkillDetailPage() {
           </TabsContent>
 
           <TabsContent value="instructions" className="mt-6">
-            <SkillInstructions key={`${namespace}/${slug}/${selectedVersion}`} namespace={qns} slug={qslug} version={selectedVersion} available={!unavailableVersion && Boolean(files?.some(file => file.filePath === 'SKILL.md'))} loading={Boolean(filesLoading)} error={filesError} retryFiles={() => void retryFiles()} onLinkClick={(href, event) => handlePackageMarkdownLinkClick(href, event, 'SKILL.md')} />
+            <SkillInstructions key={`${namespace}/${slug}/${selectedVersion}`} namespace={qns} slug={qslug} version={selectedVersion} skillId={skillId} available={!unavailableVersion && Boolean(files?.some(file => file.filePath === 'SKILL.md'))} loading={Boolean(filesLoading)} error={filesError} retryFiles={() => void retryFiles()} onLinkClick={(href, event) => handlePackageMarkdownLinkClick(href, event, 'SKILL.md')} />
           </TabsContent>
           <TabsContent value="files" className="mt-6">
             {files && files.length > 0 ? (
@@ -1530,6 +1550,13 @@ export function SkillDetailPage() {
         {skill.githubSource && publishedVersion && (
           <GithubSkillSourceCard source={skill.githubSource} version={publishedVersion.version} />
         )}
+
+
+        <SkillHandoverPanel
+          skillId={skill.id}
+          skillName={skill.displayName}
+          enabled={Boolean(user) && namespace !== 'global' && user?.skillHandoverEnabled === true}
+        />
 
         {skill.canManageLifecycle && (
           <Card className="p-5 space-y-3">
