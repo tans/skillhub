@@ -12,6 +12,7 @@ public class EnterpriseIdentityRolloutProperties {
 
     private Set<String> organizationAllowlist = Set.of();
     private boolean oidcLoginEnabled;
+    private boolean oidcSelfLinkEnabled;
     private String oidcCallbackBaseUri = "";
 
     public Set<String> getOrganizationAllowlist() {
@@ -22,8 +23,20 @@ public class EnterpriseIdentityRolloutProperties {
         return oidcLoginEnabled;
     }
 
+    public boolean allowsOidcLogin(String organizationId) {
+        return isOidcLoginEnabled() && getOrganizationAllowlist().contains(organizationId);
+    }
+
     public void setOidcLoginEnabled(boolean oidcLoginEnabled) {
         this.oidcLoginEnabled = oidcLoginEnabled;
+    }
+
+    public boolean isOidcSelfLinkEnabled() {
+        return oidcSelfLinkEnabled;
+    }
+
+    public void setOidcSelfLinkEnabled(boolean oidcSelfLinkEnabled) {
+        this.oidcSelfLinkEnabled = oidcSelfLinkEnabled;
     }
 
     public String getOidcCallbackBaseUri() {
@@ -35,6 +48,16 @@ public class EnterpriseIdentityRolloutProperties {
     }
 
     public URI callbackUri(String publicHandle) {
+        URI base = callbackBaseUri();
+        return URI.create(base.getScheme() + "://" + base.getRawAuthority() + callbackBasePath(base)
+                + "/api/v1/auth/enterprise/" + publicHandle + "/callback");
+    }
+
+    public String callbackBasePath() {
+        return callbackBasePath(callbackBaseUri());
+    }
+
+    private URI callbackBaseUri() {
         if (oidcCallbackBaseUri.isBlank()) {
             throw new IllegalStateException("enterprise OIDC callback origin is unavailable");
         }
@@ -43,9 +66,16 @@ public class EnterpriseIdentityRolloutProperties {
                 || base.getRawFragment() != null || base.getRawUserInfo() != null) {
             throw new IllegalStateException("enterprise OIDC callback origin is invalid");
         }
-        String path = base.getPath() == null ? "" : base.getPath().replaceAll("/$", "");
-        return URI.create(base.getScheme() + "://" + base.getRawAuthority() + path
-                + "/api/v1/auth/enterprise/" + publicHandle + "/callback");
+        return base;
+    }
+
+    private static String callbackBasePath(URI base) {
+        String path = base.getRawPath().replaceFirst("/$", "");
+        if (!path.matches("(/[A-Za-z0-9._~-]+)*") || !base.normalize().getRawPath().equals(base.getRawPath())
+                || path.endsWith("/.") || path.endsWith("/..")) {
+            throw new IllegalStateException("enterprise OIDC callback path is invalid");
+        }
+        return path;
     }
 
     public void setOrganizationAllowlist(Set<String> organizationAllowlist) {

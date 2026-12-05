@@ -8,6 +8,10 @@ public record OrganizationPermissionsResponse(
         boolean canViewLoginConnections,
         boolean canManageLoginConnections,
         boolean canRotateLoginSecrets,
+        boolean canViewDirectoryConnections,
+        boolean canManageDirectoryConnections,
+        boolean canRotateDirectorySecrets,
+        boolean canManageNamespaceEntitlements,
         boolean canManageMembers,
         boolean canViewAudit
 ) {

@@ -278,6 +278,7 @@ cli
   .command('install <coordinate>', 'Install a skill locally')
   .option('--namespace <slug>', 'Namespace for a bare skill slug')
   .option('--version <v>', 'Version')
+  .option('--skill-id <id>', 'Select an exact Skill record when the slug is ambiguous')
   .option('--scope <scope>', 'Install scope: user or project')
   .option('--agent <profile>', 'Agent profile (repeatable)')
   .option('--dir <path>', 'Install directory')
@@ -457,12 +458,16 @@ cli
   .command('publish <path>', 'Publish a local skill package')
   .option('--namespace <slug>', 'Namespace')
   .option('--visibility <v>', 'Visibility (public|namespace-only|private)')
+  .option('--changelog <text>', 'Release notes for this version (max 4000 characters)')
+  .option('--skill-id <id>', 'Update this exact Skill record instead of resolving the slug')
   .option('--dry-run', 'Validate without publishing')
   .option('--registry <url>', 'Registry URL')
   .option('--token <token>', 'API token')
   .option('--json', 'Output JSON')
   .action((path: string, options: PublishCommandOptions) => {
-    return runCommand(() => publishCommand(path, options), Boolean(options.json))
+    // cac coerces numeric-looking option values (e.g. --changelog 2 -> 2, --changelog 1.10 -> 1.1).
+    const changelog = rawStringOption(process.argv.slice(2), '--changelog')
+    return runCommand(() => publishCommand(path, { ...options, changelog }), Boolean(options.json))
   })
 
 cli.help()

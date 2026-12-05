@@ -760,6 +760,9 @@ export async function getCurrentUser(): Promise<User | null> {
   }
 }
 
+export type EnterpriseLoginConfirmation = components['schemas']['EnterpriseLoginConfirmationResponse']
+export type EnterpriseLoginConfirmationAction = 'continue' | 'switch-account' | 'cancel'
+
 export const authApi = {
   getMe: getCurrentUser,
 
@@ -801,6 +804,20 @@ export const authApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier, returnTo }),
     })
+  },
+
+  getEnterpriseLoginConfirmation(attempt: string, signal?: AbortSignal): Promise<EnterpriseLoginConfirmation> {
+    return fetchJson<EnterpriseLoginConfirmation>(
+      `/api/v1/auth/enterprise/confirmation/${encodeURIComponent(attempt)}`,
+      { signal, cache: 'no-store' },
+    )
+  },
+
+  async completeEnterpriseLoginConfirmation(attempt: string, action: EnterpriseLoginConfirmationAction) {
+    return fetchJson<components['schemas']['EnterpriseLoginConfirmationActionResponse']>(
+      `/api/v1/auth/enterprise/confirmation/${encodeURIComponent(attempt)}/${action}`,
+      { method: 'POST', headers: await ensureCsrfHeaders(), cache: 'no-store' },
+    )
   },
 
   async localLogin(request: LocalLoginRequest): Promise<User> {
@@ -1259,18 +1276,122 @@ export const labelApi = {
 }
 
 export type OrganizationSummary = components['schemas']['OrganizationSummaryResponse']
-export type OrganizationDetail = components['schemas']['OrganizationDetailResponse']
+type DirectoryOrganizationPermissions = {
+  canViewDirectoryConnections?: boolean
+  canManageDirectoryConnections?: boolean
+  canRotateDirectorySecrets?: boolean
+}
+export type OrganizationDetail = components['schemas']['OrganizationDetailResponse'] & {
+  permissions?: components['schemas']['OrganizationPermissionsResponse'] & DirectoryOrganizationPermissions
+}
+export type OrganizationOnboardingOverviewResponse = components['schemas']['OrganizationOnboardingOverviewResponse']
 export type OrganizationMember = components['schemas']['OrganizationMemberResponse']
+export type OrganizationDirectoryEmployeeSummary = components['schemas']['OrganizationDirectoryEmployeeSummary']
+export type OrganizationDirectoryEmployee = components['schemas']['OrganizationDirectoryEmployeeResponse']
+export type OrganizationDirectoryEmployeeAccess = components['schemas']['OrganizationDirectoryEmployeeAccessResponse']
+
+/**
+ * What removing one member takes away (REQ-DEP-06). Counts are Skills in the namespace only;
+ * public content stays public after removal.
+ */
+export interface DepartedSkill {
+  skillId: number
+  slug: string
+  displayName: string | null
+  namespaceSlug: string
+  namespaceId: number
+  ownershipType: string
+  ownerId: string | null
+  maintainerId: string | null
+  visibility: string
+  status: string
+  hidden: boolean
+}
+
+/**
+ * The ownership remediation list. Defined here rather than in the generated schema because the
+ * OpenAPI types are regenerated from a running backend and must not be hand-edited.
+ */
+export interface DepartedSkillPage {
+  items: DepartedSkill[]
+  total: number
+  page: number
+  size: number
+}
+
+export interface MemberRemovalImpact {
+  userId: string
+  ownedSkills: number
+  maintainedSkills: number
+  losesInternalAccessImmediately: boolean
+}
+
+/**
+ * One unfinished removal conversion and its item progress (REQ-DEP-09). While any item is pending,
+ * the responsibility it recorded stays restricted.
+ */
+export interface SkillConversionItem {
+  itemId: number
+  skillId: number
+  responsibility: string
+  status: string
+  recordedRevision: number
+  failureReason: string | null
+  processedAt: string | null
+}
+
+export interface SkillConversionProgress {
+  conversionId: number
+  removedUserId: string
+  operatorId: string
+  reason: string | null
+  status: string
+  createdAt: string
+  pendingItems: number
+  items: SkillConversionItem[]
+}
 export type OrganizationRole = components['schemas']['OrganizationRoleGrantRequest']['role']
 export type OrganizationRoleBinding = components['schemas']['OrganizationRoleBindingResponse']
 type ConnectionSummary = components['schemas']['LoginConnectionSummaryResponse']
 type ConnectionManagement = components['schemas']['LoginConnectionManagementResponse']
 export type OrganizationLoginConnection = components['schemas']['LoginConnectionResponse']
+export type OrganizationDirectoryConnection = {
+  id: string
+  organizationId: string
+  protocol: string
+  status: string
+  secretVersion: number
+  tokenHint: string
+  scimBaseUrl: string
+  createdAt: string
+  updatedAt: string
+  bootstrapToken?: string | null
+}
 type ConnectionDraft = components['schemas']['LoginConnectionCreateRequest']
 type ConnectionRevision = components['schemas']['LoginConnectionRevisionCreateRequest']
 type ConnectionCredential = components['schemas']['LoginConnectionSecretRequest']
 type ConnectionProbe = components['schemas']['LoginConnectionTestResponse']
 type ConnectionConfirmation = components['schemas']['ConfirmedConnectionActionRequest']
+
+export const organizationOidcLinkApi = {
+  options(organizationId: string, signal?: AbortSignal) {
+    return fetchJson<components['schemas']['OrganizationOidcLinkOptionsResponse']>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/oidc-link/options`,
+      { cache: 'no-store', signal },
+    )
+  },
+  async start(organizationId: string, publicHandle: string, password: string, signal: AbortSignal) {
+    return fetchJson<components['schemas']['OrganizationOidcLinkStartResponse']>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/oidc-link/start`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ publicHandle, password } satisfies components['schemas']['OrganizationOidcLinkStartRequest']),
+        cache: 'no-store',
+        signal,
+      },
+    )
+  },
+}
 
 export const organizationApi = {
   list(page = 0, size = 20) {
@@ -1278,6 +1399,11 @@ export const organizationApi = {
   },
   get(id: string) {
     return fetchJson<OrganizationDetail>(`/api/v1/organizations/${encodeURIComponent(id)}`)
+  },
+  onboardingOverview(id: string, signal?: AbortSignal) {
+    return fetchJson<OrganizationOnboardingOverviewResponse>(
+      `/api/v1/organizations/${encodeURIComponent(id)}/onboarding-overview`, { signal },
+    )
   },
   members(id: string, page = 0, size = 20) {
     return fetchJson<PagedResponse<OrganizationMember>>(
@@ -1310,6 +1436,31 @@ export const organizationApi = {
   },
 }
 
+function directoryEmployeesPath(organizationId: string, membershipId?: string) {
+  const base = `/api/v1/organizations/${encodeURIComponent(organizationId)}/directory-employees`
+  return membershipId ? `${base}/${encodeURIComponent(membershipId)}` : base
+}
+
+export const organizationDirectoryEmployeeApi = {
+  list(organizationId: string, page: number, size: number, query: string, signal?: AbortSignal) {
+    const search = new URLSearchParams({ page: String(page), size: String(size) })
+    if (query) search.set('q', query)
+    return fetchJson<components['schemas']['PageResponseOrganizationDirectoryEmployeeSummary']>(
+      `${directoryEmployeesPath(organizationId)}?${search}`, { cache: 'no-store', signal },
+    )
+  },
+  get(organizationId: string, membershipId: string, signal?: AbortSignal) {
+    return fetchJson<OrganizationDirectoryEmployee>(directoryEmployeesPath(organizationId, membershipId), {
+      cache: 'no-store', signal,
+    })
+  },
+  access(organizationId: string, membershipId: string, signal?: AbortSignal) {
+    return fetchJson<OrganizationDirectoryEmployeeAccess>(`${directoryEmployeesPath(organizationId, membershipId)}/access`, {
+      cache: 'no-store', signal,
+    })
+  },
+}
+
 function connectionPath(organizationId: string, connectionId?: string, revisionId?: string): string {
   const base = `/api/v1/organizations/${encodeURIComponent(organizationId)}/login-connections`
   if (!connectionId) return base
@@ -1323,6 +1474,29 @@ async function postConnection<T>(path: string, body?: object): Promise<T> {
     headers: await ensureCsrfHeaders(body ? { 'Content-Type': 'application/json' } : undefined),
     body: body ? JSON.stringify(body) : undefined,
   })
+}
+
+export type OidcPreauthorizationCandidate = components['schemas']['OidcPreauthorizationCandidateResponse']
+type OidcPreauthorizationRequest = components['schemas']['OidcPreauthorizationRequest']
+
+function oidcPreauthorizationsPath(organizationId: string) {
+  return `/api/v1/organizations/${encodeURIComponent(organizationId)}/oidc-preauthorizations`
+}
+
+export const organizationOidcPreauthorizationApi = {
+  candidates(organizationId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<PagedResponse<OidcPreauthorizationCandidate>>(
+      `${oidcPreauthorizationsPath(organizationId)}/candidates?page=${page}&size=${size}`, { cache: 'no-store', signal },
+    )
+  },
+  register(organizationId: string, request: OidcPreauthorizationRequest) {
+    return postConnection<OidcPreauthorizationCandidate>(oidcPreauthorizationsPath(organizationId), request)
+  },
+  async withdraw(organizationId: string, claimId: string) {
+    return fetchJson<void>(`${oidcPreauthorizationsPath(organizationId)}/${encodeURIComponent(claimId)}`, {
+      method: 'DELETE', headers: await ensureCsrfHeaders(),
+    })
+  },
 }
 
 export const organizationConnectionApi = {
@@ -1361,6 +1535,141 @@ export const organizationConnectionApi = {
     return postConnection<OrganizationLoginConnection>(`${connectionPath(organizationId, connectionId)}/${action}`, {
       confirmed: true,
     } satisfies ConnectionConfirmation)
+  },
+}
+
+export const organizationDirectoryConnectionApi = {
+  list(organizationId: string) {
+    return fetchJson<OrganizationDirectoryConnection[]>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/directory-connections`,
+    )
+  },
+  create(organizationId: string) {
+    return postConnection<OrganizationDirectoryConnection>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/directory-connections`,
+    )
+  },
+  activate(organizationId: string, connectionId: string) {
+    return postConnection<OrganizationDirectoryConnection>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/directory-connections/${encodeURIComponent(connectionId)}/activate`,
+    )
+  },
+  suspend(organizationId: string, connectionId: string) {
+    return postConnection<OrganizationDirectoryConnection>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/directory-connections/${encodeURIComponent(connectionId)}/suspend`,
+    )
+  },
+  disable(organizationId: string, connectionId: string) {
+    return postConnection<OrganizationDirectoryConnection>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/directory-connections/${encodeURIComponent(connectionId)}/disable`,
+    )
+  },
+  rotateSecret(organizationId: string, connectionId: string) {
+    return postConnection<OrganizationDirectoryConnection>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/directory-connections/${encodeURIComponent(connectionId)}/rotate-secret`,
+    )
+  },
+}
+
+type FeishuDirectoryIndex = components['schemas']['FeishuDirectoryIndex']
+export type FeishuDirectorySource = components['schemas']['FeishuDirectorySource']
+export type FeishuDirectoryRun = components['schemas']['FeishuDirectoryRun']
+type FeishuDirectorySourceRequest = components['schemas']['FeishuDirectorySourceRequest']
+
+function directoryReconciliationPath(organizationId: string, connectionId?: string): string {
+  const base = `/api/v1/organizations/${encodeURIComponent(organizationId)}/directory-reconciliation`
+  return connectionId ? `${base}/${encodeURIComponent(connectionId)}` : base
+}
+
+export const organizationDirectoryReconciliationApi = {
+  list(organizationId: string) {
+    return fetchJson<FeishuDirectoryIndex>(directoryReconciliationPath(organizationId))
+  },
+  create(organizationId: string, groupId: string) {
+    return postConnection<FeishuDirectorySource>(directoryReconciliationPath(organizationId), {
+      groupId,
+    } satisfies FeishuDirectorySourceRequest)
+  },
+  changeSource(organizationId: string, connectionId: string, action: 'test' | 'activate' | 'suspend') {
+    return postConnection<FeishuDirectorySource>(`${directoryReconciliationPath(organizationId, connectionId)}/${action}`)
+  },
+  runs(organizationId: string, connectionId: string) {
+    return fetchJson<FeishuDirectoryRun[]>(`${directoryReconciliationPath(organizationId, connectionId)}/runs`)
+  },
+  preview(organizationId: string, connectionId: string) {
+    return postConnection<FeishuDirectoryRun>(`${directoryReconciliationPath(organizationId, connectionId)}/preview`)
+  },
+  apply(organizationId: string, connectionId: string, runId: string) {
+    return postConnection<FeishuDirectoryRun>(
+      `${directoryReconciliationPath(organizationId, connectionId)}/runs/${encodeURIComponent(runId)}/apply`,
+    )
+  },
+}
+
+export type EntitlementIndex = components['schemas']['EntitlementIndex']
+export type EntitlementMapping = components['schemas']['EntitlementMapping']
+export type EntitlementRun = components['schemas']['EntitlementRun']
+type EntitlementMappingRequest = components['schemas']['EntitlementMappingRequest']
+type EntitlementMappingUpdateRequest = components['schemas']['EntitlementMappingUpdateRequest']
+
+function namespaceEntitlementsPath(organizationId: string, suffix = ''): string {
+  return `/api/v1/organizations/${encodeURIComponent(organizationId)}/namespace-entitlements${suffix}`
+}
+
+export const organizationNamespaceEntitlementApi = {
+  list(organizationId: string, signal?: AbortSignal) {
+    return fetchJson<EntitlementIndex>(namespaceEntitlementsPath(organizationId), { cache: 'no-store', signal })
+  },
+  create(organizationId: string, request: EntitlementMappingRequest) {
+    return postConnection<EntitlementMapping>(namespaceEntitlementsPath(organizationId), request)
+  },
+  async update(organizationId: string, mappingId: string, request: EntitlementMappingUpdateRequest) {
+    return fetchJson<EntitlementMapping>(
+      namespaceEntitlementsPath(organizationId, `/${encodeURIComponent(mappingId)}`),
+      {
+        method: 'PUT',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(request),
+      },
+    )
+  },
+  suspend(organizationId: string, mappingId: string) {
+    return postConnection<EntitlementMapping>(
+      namespaceEntitlementsPath(organizationId, `/${encodeURIComponent(mappingId)}/suspend`),
+    )
+  },
+  async archive(organizationId: string, mappingId: string) {
+    return fetchJson<EntitlementMapping>(
+      namespaceEntitlementsPath(organizationId, `/${encodeURIComponent(mappingId)}`),
+      {
+        method: 'DELETE',
+        headers: await ensureCsrfHeaders(),
+      },
+    )
+  },
+  resume(organizationId: string, mappingId: string) {
+    return postConnection<EntitlementMapping>(
+      namespaceEntitlementsPath(organizationId, `/${encodeURIComponent(mappingId)}/resume`),
+    )
+  },
+  preview(organizationId: string, mappingId: string) {
+    return postConnection<EntitlementRun>(
+      namespaceEntitlementsPath(organizationId, `/${encodeURIComponent(mappingId)}/preview`),
+    )
+  },
+  apply(organizationId: string, mappingId: string, runId: string) {
+    return postConnection<EntitlementRun>(
+      namespaceEntitlementsPath(
+        organizationId,
+        `/${encodeURIComponent(mappingId)}/runs/${encodeURIComponent(runId)}/apply`,
+      ),
+    )
+  },
+  history(organizationId: string, mappingId: string, signal?: AbortSignal) {
+    return fetchJson<EntitlementRun[]>(
+      namespaceEntitlementsPath(organizationId, `/${encodeURIComponent(mappingId)}/runs`),
+      { cache: 'no-store', signal },
+    )
   },
 }
 
@@ -1533,6 +1842,49 @@ export const namespaceApi = {
         }),
         body: JSON.stringify({ granted }),
       },
+    )
+  },
+
+  /** Historical Skills whose owner left the namespace; nothing converts until asked (REQ-DEP-05). */
+  async departedSkills(slug: string, page: number, size: number): Promise<DepartedSkillPage> {
+    const params = new URLSearchParams({ page: String(page), size: String(size) })
+    return fetchJson<DepartedSkillPage>(
+      `${WEB_API_PREFIX}/namespaces/${normalizeNamespaceSlug(slug)}/ownership/departed?${params}`,
+    )
+  },
+
+  /** Unfinished removal conversions with their item progress (REQ-DEP-09). */
+  async conversionProgress(slug: string, limit = 20): Promise<SkillConversionProgress[]> {
+    const params = new URLSearchParams({ limit: String(limit) })
+    return fetchJson<SkillConversionProgress[]>(
+      `${WEB_API_PREFIX}/namespaces/${normalizeNamespaceSlug(slug)}/ownership/conversions?${params}`,
+    )
+  },
+
+  /** Namespace-owned Skills nobody maintains; they need a handover to get a maintainer (REQ-DEP-06). */
+  async skillsWithoutMaintainer(slug: string, page: number, size: number): Promise<DepartedSkillPage> {
+    const params = new URLSearchParams({ page: String(page), size: String(size) })
+    return fetchJson<DepartedSkillPage>(
+      `${WEB_API_PREFIX}/namespaces/${normalizeNamespaceSlug(slug)}/ownership/without-maintainer?${params}`,
+    )
+  },
+
+  /** Explicitly converts one historical Skill; the server audits operator and reason. */
+  async convertDepartedSkill(slug: string, skillId: number, reason: string): Promise<void> {
+    await fetchJson<void>(
+      `${WEB_API_PREFIX}/namespaces/${normalizeNamespaceSlug(slug)}/ownership/departed/${skillId}/convert`,
+      {
+        method: 'POST',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ reason }),
+      },
+    )
+  },
+
+  /** What removing one member takes away, shown before the operator confirms (REQ-DEP-06). */
+  async memberRemovalImpact(slug: string, userId: string): Promise<MemberRemovalImpact> {
+    return fetchJson<MemberRemovalImpact>(
+      `${WEB_API_PREFIX}/namespaces/${normalizeNamespaceSlug(slug)}/members/${encodeURIComponent(userId)}/removal-impact`,
     )
   },
 

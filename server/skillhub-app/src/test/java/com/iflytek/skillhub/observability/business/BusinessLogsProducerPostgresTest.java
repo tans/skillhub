@@ -60,7 +60,9 @@ import static org.mockito.Mockito.when;
 @ActiveProfiles("test")
 @Testcontainers
 @org.springframework.test.annotation.DirtiesContext(classMode = org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER_CLASS)
-@Import({SkillOwnerAccessPolicy.class, JpaSkillRepositoryAdapter.class, SkillPublishService.class,
+@Import({com.iflytek.skillhub.domain.namespace.NamespaceAccessService.class,
+        com.iflytek.skillhub.infra.jpa.JdbcNamespaceEntitlementRepository.class,
+        SkillOwnerAccessPolicy.class, JpaSkillRepositoryAdapter.class, SkillPublishService.class,
         SkillReviewSubmitService.class, SkillGovernanceService.class, SkillVisibilityService.class,
         SkillDownloadService.class, SkillSlugResolutionService.class, ReviewService.class, PromotionService.class,
         ReviewPermissionChecker.class, BusinessLogsProducerPostgresTest.Configuration.class})
@@ -87,7 +89,7 @@ class BusinessLogsProducerPostgresTest {
     static class Configuration {
         @Bean Clock clock() { return Clock.systemUTC(); }
         @Bean ObjectMapper objectMapper() { return new ObjectMapper(); }
-        @Bean VisibilityChecker visibilityChecker() { return new VisibilityChecker(); }
+        @Bean VisibilityChecker visibilityChecker() { return new VisibilityChecker(skill -> true); }
         @Bean BusinessLogsTransactionTest.CapturingExporter exporter() { return new BusinessLogsTransactionTest.CapturingExporter(); }
         @Bean BusinessLogsMetrics metrics() { return new BusinessLogsMetrics(new SimpleMeterRegistry()); }
         @Bean(destroyMethod = "close") BusinessLogsPipeline pipeline(BusinessLogsTransactionTest.CapturingExporter exporter, BusinessLogsMetrics metrics) {

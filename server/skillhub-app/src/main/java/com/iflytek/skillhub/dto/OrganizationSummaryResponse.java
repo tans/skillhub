@@ -14,6 +14,8 @@ public record OrganizationSummaryResponse(
         Set<String> roles,
         Instant memberSince,
         Instant updatedAt,
-        OrganizationPermissionsResponse permissions
+        OrganizationPermissionsResponse permissions,
+        boolean canSelfLinkOidc,
+        boolean hasLinkedOidc
 ) {
 }

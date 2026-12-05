@@ -161,7 +161,6 @@ Public API 的可见性规则：
 | GET | `/oauth2/authorization/github` | 发起 GitHub OAuth 登录（Spring Security 内置） |
 | GET | `/login/oauth2/code/github` | GitHub OAuth 回调（Spring Security 内置） |
 | GET | `/api/v1/auth/me` | 当前用户信息（未登录返回 401） |
-| POST | `/api/v1/auth/logout` | 登出（清除 Session） |
 | GET | `/api/v1/auth/providers` | 可用的 OAuth Provider 列表（前端渲染登录按钮用） |
 | GET | `/api/v1/auth/methods` | 统一登录方式目录（密码/OAuth/direct/bootstrap 元数据） |
 | POST | `/api/v1/auth/direct/login` | 显式走直连认证 provider 的兼容登录入口（默认关闭） |
@@ -374,10 +373,12 @@ Token 写入需 `skill:manage`，仍需维护权限。扩大范围走统一审�
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/v1/whoami` | 当前 Bearer Token 对应的用户信息 |
-| POST | `/api/v1/publish` | 上传技能包（结果受可见性、扫描和发布权限影响，见发布状态约束） |
-| GET | `/api/v1/resolve/{namespace}/{slug}` | 解析版本 |
-| GET | `/api/v1/check/{namespace}/{slug}/{version}` | 本地哈希与远端比对 |
+| GET | `/api/cli/v1/auth/whoami` | 当前 Bearer Token 对应的用户信息 |
+| POST | `/api/cli/v1/skills/{namespace}/publish` | 上传技能包（结果受可见性、扫描和发布权限影响，见发布状态约束） |
+| POST | `/api/cli/v1/skills/{namespace}/publish/validate` | 只校验技能包（multipart），不创建版本；返回 `valid`、错误/警告与解析出的 slug/version |
+| GET | `/api/cli/v1/skills/{namespace}/{slug}/resolve` | 解析版本 |
+| GET | `/api/cli/v1/skills/{namespace}/{slug}/download` | 下载技能包 |
+| DELETE | `/api/cli/v1/skills/{namespace}/{slug}` | 删除调用者有权限删除的技能；返回实际执行的范围与动作 |
 
 ### ClawHub CLI 协议兼容层
 
@@ -516,7 +517,7 @@ Admin API 按最小权限拆分，不再统一要求 SUPER_ADMIN：
 
 ## 7.10 ClawHub CLI 兼容层 API
 
-兼容层 API 基地址为 `/api/v1`，通过 `/.well-known/clawhub.json` 发现。兼容层使用 canonical slug（双连字符映射规则，详见 `00-product-direction.md` 1.1 节）。
+兼容层 API 基地址为 `/api/v1`，通过 `/.well-known/clawhub.json` 发现。这一组 `/api/v1/*` 只服务 ClawHub 协议的旧客户端，不是 SkillHub CLI 的主流程；CLI 的规范端点在 7.5 的 `/api/cli/v1/*`。兼容层使用 canonical slug（双连字符映射规则，详见 `00-product-direction.md` 1.1 节）。
 
 认证方式：`Authorization: Bearer <token>`。Bearer Token 可来自 CLI Device Flow 或平台 API Token。
 
