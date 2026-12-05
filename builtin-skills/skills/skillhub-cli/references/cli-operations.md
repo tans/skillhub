@@ -1,7 +1,7 @@
-# SkillHub CLI Operations
+# skicli Operations
 
 Use this reference after resolving the first-party CLI and authoritative registry in `SKILL.md`.
-Run `skillhub help <command>` and `skillhub <command> --help` against that CLI before using a flag
+Run `skicli help <command>` and `skillhub <command> --help` against that CLI before using a flag
 not shown here. Use the globally installed, identity-checked `skillhub` command consistently; do not
 switch to a per-operation package runner.
 
@@ -38,36 +38,36 @@ unsupported Agent, use an absolute `--dir` selected by the user. Do not combine 
 `--scope` or `--agent`.
 
 After installation, run `list` with the same registry and Agent filter. Confirm the installed
-version and that both `SKILL.md` and `.skillhub/metadata.json` exist.
+version and that both `SKILL.md` and `.skillcli/metadata.json` exist.
 
 ## Upgrade An Installed Skill
 
 Upgrade only explicitly named, SkillHub-managed installations. There is no implicit upgrade-all:
 
 ```bash
-skillhub list --registry <registry> --json
-skillhub upgrade '@team/code-review' --registry <registry> --check --json
-skillhub upgrade '@team/code-review' --registry <registry>
+skicli list --registry <registry> --json
+skicli upgrade '@team/code-review' --registry <registry> --check --json
+skicli upgrade '@team/code-review' --registry <registry>
 ```
 
 Show the check plan before writing. Without approved `--force`, local changes block replacement.
 Never bypass a downgrade, source conflict, unmanaged directory, fingerprint mismatch, or partial
-target selection that cannot preserve one shared version.
+target selection that cannot preserve the intended version.
 
 ## Synchronize A Namespace Workspace
 
 Use `sync` only for an authenticated, non-`global` namespace. Inspect before pulling:
 
 ```bash
-skillhub sync status --namespace team-a --dir <skills-dir> --registry <registry> --json
-skillhub sync diff --namespace team-a --dir <skills-dir> --registry <registry>
-skillhub sync pull --namespace team-a --dir <skills-dir> --registry <registry> --check
+skicli sync status --namespace team-a --dir <skills-dir> --registry <registry> --json
+skicli sync diff --namespace team-a --dir <skills-dir> --registry <registry>
+skicli sync pull --namespace team-a --dir <skills-dir> --registry <registry> --check
 ```
 
 Outside an interactive terminal, select every write explicitly:
 
 ```bash
-skillhub sync pull --namespace team-a \
+skicli sync pull --namespace team-a \
   --skill code-review \
   --dir <skills-dir> \
   --registry <registry>
@@ -79,7 +79,7 @@ for orphaned Skills without approval for the exact affected paths.
 Before upload, validate without creating a version:
 
 ```bash
-skillhub sync push --all \
+skicli sync push --all \
   --namespace team-a \
   --dir <skills-dir> \
   --registry <registry> \
@@ -94,7 +94,7 @@ Only add `--submit-review` after validation and confirmation. A submission may r
 Inspect the package and require a root-level `SKILL.md`. Validate against the selected registry:
 
 ```bash
-skillhub publish ./my-skill \
+skicli publish ./my-skill \
   --namespace team-a \
   --visibility public \
   --registry <registry> \
@@ -112,15 +112,15 @@ status; a successful submission is not necessarily published.
 List first, then use a full coordinate and the narrowest target filter:
 
 ```bash
-skillhub list --agent codex --registry <registry>
-skillhub remove '@team/code-review' --agent codex --registry <registry>
+skicli list --agent codex --registry <registry>
+skicli remove '@team/code-review' --agent codex --registry <registry>
 ```
 
 A bare-slug removal can match same-slug installations in multiple namespaces. Remote removal is
 destructive: confirm the exact registry, namespace, and slug. `--hard` only suppresses an interactive
 prompt; it never grants permission.
 
-Use `skillhub doctor` to rebuild inventory after manual damage or stale records. Review its result
+Use `skicli doctor` to rebuild inventory after manual damage or stale records. Review its result
 and retained backup. It does not resolve conflicting installed versions for the user.
 
 ## Troubleshoot

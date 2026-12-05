@@ -42,6 +42,7 @@ import { useAuth } from '@/features/auth/use-auth'
 import { useMyNamespaces } from '@/shared/hooks/use-namespace-queries'
 import { adminApi, ApiError, buildApiUrl, WEB_API_PREFIX } from '@/api/client'
 import { useSubmitSkillReport } from '@/features/report/use-skill-reports'
+import { SkillEvalPanel } from '@/features/skill-eval/skill-eval-panel'
 import { SecurityAuditSummary } from '@/features/security-audit/security-audit-summary'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { incrementSkillDownloadCount } from '@/shared/lib/skill-download-cache'
@@ -1059,6 +1060,7 @@ export function SkillDetailPage() {
             <TabsTrigger data-analytics-id="skill.instructions.tab" value="instructions">{t('skillDetail.tabInstructions')}</TabsTrigger>
             <TabsTrigger data-analytics-id="skill.files.tab" value="files">{t('skillDetail.tabFiles')}</TabsTrigger>
             <TabsTrigger data-analytics-id="skill.versions.tab" value="versions">{t('skillDetail.tabVersions')}</TabsTrigger>
+            {user && (skill.canManageLifecycle || hasRole('SUPER_ADMIN') || hasRole('SKILL_ADMIN')) && selectedVersionEntry && !unavailableVersion && <TabsTrigger value="eval">{t('skillEval.title')}</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="readme" className="mt-6">
@@ -1139,6 +1141,10 @@ export function SkillDetailPage() {
               </Card>
             )}
           </TabsContent>
+
+          {user && (skill.canManageLifecycle || hasRole('SUPER_ADMIN') || hasRole('SKILL_ADMIN')) && selectedVersionEntry && !unavailableVersion && <TabsContent value="eval" className="mt-6">
+            <SkillEvalPanel key={String(selectedVersionEntry.id)} skillId={String(skill.id)} versionId={String(selectedVersionEntry.id)} actorId={String(user.userId)} />
+          </TabsContent>}
 
           <TabsContent value="versions" className="mt-6">
             <Card className="p-6">

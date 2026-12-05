@@ -9,4 +9,5 @@ import org.springframework.data.domain.Pageable;
 public interface AuditLogRepository {
     AuditLog save(AuditLog auditLog);
     Page<AuditLog> search(String actorUserId, String action, Pageable pageable);
+    boolean existsByActionAndTargetTypeAndDetailJsonContaining(String action, String targetType, String detailJson);
 }

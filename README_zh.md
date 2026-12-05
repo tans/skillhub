@@ -52,6 +52,7 @@ Skill，欢迎分享给 SkillHub 社区，与大家一起丰富开放、实用�
 - 📖 **[用户指南](https://iflytek.github.io/skillhub/)** — 技能发布、搜索、CLI 使用等用户操作指南
 - 🛠️ **[开发者文档](https://zread.ai/iflytek/skillhub)** — 架构设计、API 参考、本地开发、部署运维等技术文档
 - 🐍 **[Python 示例](./examples/python)** — 使用 REST API 在 Python 中搜索、下载和发布技能
+- **[Skills over MCP 研究与整合方案](./docs/skills-over-mcp.md)** — 官方扩展、客户端使用与 SkillHub 接入建议（尚未实现）
 
 ## 核心特性
 
@@ -136,26 +137,28 @@ Cookie 密钥。
 /tmp/skillhub-runtime/runtime.sh down
 ```
 
-## SkillHub CLI
+## skicli
+
+此下游部署推荐使用 [skicli](https://github.com/tans/skicli)。原 `cli/` 保留为上游兼容的开发源码，不作为员工默认安装客户端。
 
 通过命令行安装和管理 Agent 技能：
 
 ```bash
 # 安装 CLI
-npm install -g @astron-team/skillhub
+npm install -g skicli
 
 # 或直接运行
-npx @astron-team/skillhub@latest version
+npx skicli@latest version
 
 # 登录
-skillhub login --token sk_xxx --registry https://skill.xfyun.cn
+skicli login --token sk_xxx --registry https://skillhub.minapp.xin
 
 # 搜索和安装技能
-skillhub search pdf
-skillhub install pdf-parser --agent codex
+skicli search pdf
+skicli install pdf-parser --agent codex
 
 # 查看已安装技能
-skillhub list
+skicli list
 ```
 
 📖 完整指南：[docs/skillhub/guide/cli.md](docs/skillhub/guide/cli.md)
@@ -233,6 +236,8 @@ skillhub/
 ```
 
 ## 部署
+
+本 Fork 的 minapp 生产实例维护见 [部署、备份与回退手册](deploy/minapp/README.md)，包含两个域名、当前运行版本和数据保留流程。
 
 ### 使用 Docker Compose
 
@@ -429,9 +434,9 @@ Agent Skill 目录——都可以直接发布到你的注册中心：
 git clone https://github.com/anthropics/skills
 
 # ……并将其发布到你的私有 SkillHub 注册中心
-export SKILLHUB_REGISTRY=https://skillhub.your-company.com
-export SKILLHUB_TOKEN=YOUR_API_TOKEN
-npx @astron-team/skillhub@latest publish ./skills/<分类>/<技能名>
+export SKICLI_REGISTRY=https://skillhub.your-company.com
+export SKICLI_TOKEN=YOUR_API_TOKEN
+npx skicli@latest publish ./skills/<分类>/<技能名>
 ```
 
 > ⚖️ **许可提示**：转发布时请遵守每个技能各自的许可证。`anthropics/skills` 中大多数技能
@@ -460,10 +465,10 @@ npx clawhub search email
 npx clawhub install my-skill
 npx clawhub install my-namespace--my-skill
 
-# 发布请使用第一方 SkillHub CLI
-export SKILLHUB_REGISTRY=https://skillhub.your-company.com
-export SKILLHUB_TOKEN=YOUR_API_TOKEN
-npx @astron-team/skillhub@latest publish ./my-skill --namespace my-space
+# 发布请使用第一方 skicli
+export SKICLI_REGISTRY=https://skillhub.your-company.com
+export SKICLI_TOKEN=YOUR_API_TOKEN
+npx skicli@latest publish ./my-skill --namespace my-space
 ```
 
 其中 `my-space--my-skill` 是兼容层使用的 canonical slug，SkillHub 会将其解析为
@@ -478,16 +483,16 @@ ClawHub 兼容范围包含搜索、查看和安装；其发布协议与 SkillHub
 
 ### [Hermes Agent](https://github.com/NousResearch/hermes-agent)
 
-[Hermes Agent](https://github.com/NousResearch/hermes-agent) 使用标准 `SKILL.md` 格式，并会递归发现 `$HERMES_HOME/skills/` 中的技能。通过 SkillHub CLI 的 `--dir` 参数即可把完整技能包安装到 Hermes，无需新增 registry 适配器；安装后可使用 `hermes skills list` 验证。
+[Hermes Agent](https://github.com/NousResearch/hermes-agent) 使用标准 `SKILL.md` 格式，并会递归发现 `$HERMES_HOME/skills/` 中的技能。通过 skicli 的 `--dir` 参数即可把完整技能包安装到 Hermes，无需新增 registry 适配器；安装后可使用 `hermes skills list` 验证。
 
 📖 **[完整 Hermes Agent 集成指南 →](./docs/hermes-integration.md)**
 
 ### [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
 
-[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`dsh`）会从 `.dsh/skills` 和共享的 `.agents/skills` 根目录发现标准 `SKILL.md` 技能包。使用第一方 SkillHub CLI 可直接安装到它的原生用户目录：
+[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`dsh`）会从 `.dsh/skills` 和共享的 `.agents/skills` 根目录发现标准 `SKILL.md` 技能包。使用第一方 skicli 可直接安装到它的原生用户目录：
 
 ```bash
-skillhub install my-skill --agent dsh --scope user
+skicli install my-skill --agent dsh --scope user
 ```
 
 项目级安装会写入 `<仓库>/.dsh/skills`，请在仓库根目录执行。dsh 会监听技能根目录，因此安装后无需重启进程即可发现新技能。
@@ -496,7 +501,7 @@ skillhub install my-skill --agent dsh --scope user
 
 ### [HarnessClaw Engine](https://github.com/harnessclaw/harnessclaw-engine)
 
-[HarnessClaw Engine](https://github.com/harnessclaw/harnessclaw-engine) 是基于 Go 的 LLM 编程助手引擎，通过 WebSocket 协议对外提供能力。它从 `SKILL.md` 文件加载技能，支持 YAML frontmatter 与参数替换，并按配置顺序扫描各目录下的 `skill-name/SKILL.md`（默认 `~/.harnessclaw/workspace/skills/`，靠前的目录在重名时优先）。通过 SkillHub CLI 的 `--dir` 参数即可把技能包直接安装到该目录，无需新增 registry 适配器：
+[HarnessClaw Engine](https://github.com/harnessclaw/harnessclaw-engine) 是基于 Go 的 LLM 编程助手引擎，通过 WebSocket 协议对外提供能力。它从 `SKILL.md` 文件加载技能，支持 YAML frontmatter 与参数替换，并按配置顺序扫描各目录下的 `skill-name/SKILL.md`（默认 `~/.harnessclaw/workspace/skills/`，靠前的目录在重名时优先）。通过 skicli 的 `--dir` 参数即可把技能包直接安装到该目录，无需新增 registry 适配器：
 
 ```bash
 npx clawhub --dir ~/.harnessclaw/workspace/skills install my-skill

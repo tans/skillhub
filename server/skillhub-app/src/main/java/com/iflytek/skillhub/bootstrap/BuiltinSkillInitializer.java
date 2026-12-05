@@ -2,6 +2,7 @@ package com.iflytek.skillhub.bootstrap;
 
 import com.iflytek.skillhub.bootstrap.BuiltinSkillManifestLoader.ManifestItem;
 import com.iflytek.skillhub.controller.support.SkillPackageArchiveExtractor;
+import com.iflytek.skillhub.domain.audit.AuditLogRepository;
 import com.iflytek.skillhub.domain.namespace.Namespace;
 import com.iflytek.skillhub.domain.namespace.NamespaceMember;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
@@ -63,6 +64,7 @@ public class BuiltinSkillInitializer {
     private final SkillVersionRepository skillVersionRepository;
     private final SkillFileRepository skillFileRepository;
     private final BuiltinSkillPublicationService skillPublishService;
+    private final AuditLogRepository auditLogRepository;
 
     public BuiltinSkillInitializer(
             BuiltinSkillProperties properties,
@@ -76,7 +78,8 @@ public class BuiltinSkillInitializer {
             SkillRepository skillRepository,
             SkillVersionRepository skillVersionRepository,
             SkillFileRepository skillFileRepository,
-            BuiltinSkillPublicationService skillPublishService) {
+            BuiltinSkillPublicationService skillPublishService,
+            AuditLogRepository auditLogRepository) {
         this.properties = properties;
         this.manifestLoader = manifestLoader;
         this.downloader = downloader;
@@ -89,6 +92,7 @@ public class BuiltinSkillInitializer {
         this.skillVersionRepository = skillVersionRepository;
         this.skillFileRepository = skillFileRepository;
         this.skillPublishService = skillPublishService;
+        this.auditLogRepository = auditLogRepository;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -294,6 +298,13 @@ public class BuiltinSkillInitializer {
     }
 
     private Optional<SyncOutcome> shouldSkipBeforeDownload(Long namespaceId, ManifestItem item) {
+        String deletedSkillDetails = "\"namespaceId\":" + namespaceId + ",\"slug\":\"" + item.slug() + "\"";
+        if (auditLogRepository.existsByActionAndTargetTypeAndDetailJsonContaining(
+                "DELETE_SKILL_HARD", "SKILL", deletedSkillDetails)) {
+            log.info("Skipping built-in skill slug={} because it was previously deleted from namespace {}",
+                    item.slug(), namespaceId);
+            return Optional.of(SyncOutcome.DELETED_SKIPPED);
+        }
         List<Skill> existingSkills = skillRepository.findByNamespaceIdAndSlug(namespaceId, item.slug());
         if (hasOtherOwnerConflict(existingSkills)) {
             log.warn("Skipping built-in skill slug={} before download because the slug already belongs to another user",
@@ -447,6 +458,7 @@ public class BuiltinSkillInitializer {
         PUBLISHED,
         IDEMPOTENT_SKIPPED,
         CONFLICT_SKIPPED,
+        DELETED_SKIPPED,
         FAILED
     }
 }

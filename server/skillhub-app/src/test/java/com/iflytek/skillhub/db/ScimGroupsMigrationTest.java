@@ -25,6 +25,11 @@ class ScimGroupsMigrationTest {
                 POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
         migrate(dataSource, "130");
         var jdbc = new JdbcTemplate(dataSource);
+        Integer evalChecksum = jdbc.queryForObject("SELECT checksum FROM flyway_schema_history WHERE version = '130'", Integer.class);
+        assertThat(jdbc.queryForObject("SELECT to_regclass('skill_eval_suite')::text", String.class)).isEqualTo("skill_eval_suite");
+        migrate(dataSource, "130.1");
+        assertThat(jdbc.queryForObject("SELECT checksum FROM flyway_schema_history WHERE version = '130'", Integer.class)).isEqualTo(evalChecksum);
+        assertThat(jdbc.queryForObject("SELECT to_regclass('skill_eval_report')::text", String.class)).isEqualTo("skill_eval_report");
         jdbc.update("INSERT INTO user_account (id, display_name) VALUES ('scim-admin', 'SCIM admin')");
         jdbc.update("""
                 INSERT INTO organization (id, slug, display_name, created_by)

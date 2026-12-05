@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.iflytek.skillhub.bootstrap.BuiltinSkillManifestLoader.ManifestItem;
 import com.iflytek.skillhub.controller.support.SkillPackageArchiveExtractor;
+import com.iflytek.skillhub.domain.audit.AuditLogRepository;
 import com.iflytek.skillhub.domain.namespace.Namespace;
 import com.iflytek.skillhub.domain.namespace.NamespaceMember;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
@@ -78,6 +79,7 @@ class BuiltinSkillInitializerTest {
     @Mock private SkillVersionRepository skillVersionRepository;
     @Mock private SkillFileRepository skillFileRepository;
     @Mock private BuiltinSkillPublicationService skillPublishService;
+    @Mock private AuditLogRepository auditLogRepository;
 
     private BuiltinSkillProperties properties;
     private BuiltinSkillInitializer initializer;
@@ -98,7 +100,8 @@ class BuiltinSkillInitializerTest {
                 skillRepository,
                 skillVersionRepository,
                 skillFileRepository,
-                skillPublishService
+                skillPublishService,
+                auditLogRepository
         );
         globalNamespace = new Namespace(GLOBAL, "Global", "system");
         ReflectionTestUtils.setField(globalNamespace, "id", 1L);
@@ -184,6 +187,20 @@ class BuiltinSkillInitializerTest {
 
         runInitializer();
 
+        verify(downloader, never()).download(any());
+        verify(skillPublishService, never()).publishFromEntries(any(), any(), any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    void skipsSkillThatWasPreviouslyHardDeleted() {
+        givenManifestAndSystemPublisher();
+        when(auditLogRepository.existsByActionAndTargetTypeAndDetailJsonContaining(
+                eq("DELETE_SKILL_HARD"), eq("SKILL"), any()))
+                .thenReturn(true);
+
+        runInitializer();
+
+        verify(skillRepository, never()).findByNamespaceIdAndSlug(any(), any());
         verify(downloader, never()).download(any());
         verify(skillPublishService, never()).publishFromEntries(any(), any(), any(), any(), any(), anyBoolean());
     }

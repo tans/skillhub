@@ -1,0 +1,5 @@
+# Upstream integration, 2026-12-05
+
+Keep downstream V130__skill_eval.sql byte-for-byte. Upstream V130__directory_connection_scim_users.sql is relocated unchanged to V130_1 (Flyway 130.1), before V131. This supports fresh installations and downstream databases that already applied Eval V130. It is not compatible with a database that already applied upstream SCIM as V130; verify the exact schema history before deployment. Never repair or edit production history to force validation. The upstream integer numbering remains unchanged after V130. Reserve future downstream migrations outside the upstream integer sequence using a separately reviewed scheme.
+
+The native skicli documentation retains downstream command contracts; upstream CLI fixes must be ported and tested in tans/skicli before changing those docs. Review Eval authorization against upstream current responsibility rules. Test migration from 129 and existing Eval 130 and restore a production backup in staging before upgrading. No production database or deployment has been verified by this source merge.

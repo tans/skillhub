@@ -41,7 +41,7 @@ export function SuiteDetailPage() {
   const entryMember = suite.members.find(member => member.entry)
   const orderedMembers = [...suite.members].sort((left, right) => (left.position ?? 0) - (right.position ?? 0))
   const command = isPortableSkillVersion(suite.version)
-    ? `skillhub suite install @${suite.namespace}/${suite.slug} --version ${suite.version} --registry ${registryUrl}`
+    ? `skicli suite install @${suite.namespace}/${suite.slug} --version ${suite.version} --registry ${registryUrl}`
     : ''
 
   const copyCommand = async () => {

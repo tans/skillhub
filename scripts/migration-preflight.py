@@ -2,6 +2,7 @@
 """Read GitHub PR file metadata and summarize possible Flyway version collisions."""
 
 import html
+from decimal import Decimal
 import json
 import os
 from pathlib import Path
@@ -11,7 +12,7 @@ import urllib.request
 
 
 MIGRATION = re.compile(
-    r"server/skillhub-app/src/main/resources/db/migration/V([0-9]+)__[^/]+\.sql\Z"
+    r"server/skillhub-app/src/main/resources/db/migration/V([0-9]+|130_1)__[^/]+\.sql\Z"
 )
 
 
@@ -21,7 +22,7 @@ class ScanError(Exception):
 
 def version(path):
     match = MIGRATION.fullmatch(path)
-    return int(match[1]) if match else None
+    return (Decimal('130.1') if match[1] == '130_1' else int(match[1])) if match else None
 
 
 def introduced_version(file):

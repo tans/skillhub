@@ -116,7 +116,7 @@
     "installCommand": "在终端运行",
     "installRegistryInvalid": "站点地址无法安全生成为命令，请在 CLI 中手动指定 registry。",
     "installCopyFailed": "复制失败，请手动选择命令复制。",
-    "installLocalHint": "需要已安装 SkillHub CLI。受限内容请先登录；CLI 执行时重新解析并固定版本，选择目标 Agent，本页不会写入本地文件。",
+    "installLocalHint": "需要已安装 skicli。受限内容请先登录；CLI 执行时重新解析并固定版本，选择目标 Agent，本页不会写入本地文件。",
     "repositoryCommandAction": "操作方式",
     "repositoryCommandActions": {
       "install": "安装技能",
@@ -222,8 +222,8 @@
         "cli": "CLI"
       },
       "cli": {
-        "description": "安装 SkillHub CLI 到本地，后续可运行 skillhub install 安装技能",
-        "command": "npm i -g @astron-team/skillhub"
+        "description": "安装 skicli 到本地，后续可运行 skicli install 安装技能",
+        "command": "npm i -g skicli"
       },
       "agent": {
         "description": "发送提示词给你的 Agent，以设置SkillHub Registry",
@@ -231,9 +231,9 @@
         "commandTemplate": "请根据 {{url}} 接入 SkillHub"
       },
       "human": {
-        "description": "使用 SkillHub CLI 搜索和安装技能",
-        "command": "npx @astron-team/skillhub@latest search <keyword> --registry https://www.example.com",
-        "commandTemplate": "npx @astron-team/skillhub@latest search <keyword> --registry {{url}}"
+        "description": "使用 skicli 搜索和安装技能",
+        "command": "npx skicli@latest search <keyword> --registry https://www.example.com",
+        "commandTemplate": "npx skicli@latest search <keyword> --registry {{url}}"
       },
       "steps": {
         "configureEnv": {
@@ -439,6 +439,9 @@
       "findLabel": "搜索标签",
       "allLabels": "全部标签",
       "moreLabels": "更多标签",
+      "namespace": "空间",
+      "allNamespaces": "全部空间",
+      "chooseNamespace": "选择空间",
       "labels": "标签",
       "all": "全部",
       "noLabels": "没有匹配的标签",
@@ -2410,7 +2413,7 @@
     "suiteMembershipMore": "已显示 {{shown}} 个，共 {{total}} 个所属套件；其余结果可通过分页接口读取。",
     "suiteMembershipUnavailable": "当前不可安装",
     "installMethodClawhub": "ClawHub CLI",
-    "installMethodSkillhub": "SkillHub CLI",
+    "installMethodSkillhub": "skicli",
     "installCommandUnsafeVersion": "该版本号无法安全地生成跨平台命令，请联系发布者修正版本号。",
     "download": "下载",
     "labelsSectionTitle": "标签管理",
@@ -5273,5 +5276,39 @@
     "viewAllRequests": "查看全部交接请求",
     "fromPrefix": "来自",
     "toPrefix": "交给"
+  },
+  "skillEval": {
+    "title": "评估",
+    "notice": "仅维护者可见；结果由维护者提交，不代表平台认证。",
+    "definition": "测试用例",
+    "definitionHint": "粘贴 JSON 定义。新建定义将开启新的比较历史，旧记录仍保存在数据库。仅使用合成或已授权测试数据。",
+    "save": "保存定义",
+    "export": "复制当前用例 JSON",
+    "import": "导入报告",
+    "importHint": "粘贴当前用例对应的 skicli 报告 JSON，无需上传原始输出。",
+    "submit": "导入报告",
+    "current": "当前用例集",
+    "empty": "暂无测试定义。",
+    "history": "当前用例集的近期报告",
+    "baseline": "无技能",
+    "withSkill": "有技能",
+    "lift": "技能增益",
+    "cases": "用例",
+    "invalid": "JSON 格式无效",
+    "error": "请求失败",
+    "loading": "加载中…",
+    "confirm": "创建新的用例集？当前视图的比较历史将被替换。",
+    "reportLabel": "自行提交"
+  },
+  "adminConsole": {
+    "title": "管理后台",
+    "overview": "管理概览",
+    "subtitle": "集中管理平台用户、空间及成员权限。",
+    "usersDescription": "搜索和筛选用户，审批账号、启用或停用用户，调整平台角色及发起密码重置。",
+    "namespacesDescription": "创建与查找空间，管理空间成员和角色，转移所有权，以及冻结、归档或恢复空间。",
+    "manageUsers": "进入用户管理",
+    "manageNamespaces": "进入空间管理",
+    "loadError": "加载失败，请检查权限或稍后重试。",
+    "retry": "重新加载"
   }
 }

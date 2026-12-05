@@ -116,7 +116,7 @@
     "installCommand": "Run in your terminal",
     "installRegistryInvalid": "The site address cannot safely be embedded in a command. Set the CLI registry manually.",
     "installCopyFailed": "Copy failed. Select and copy the command manually.",
-    "installLocalHint": "Requires SkillHub CLI. Log in first for restricted content. The CLI resolves and pins versions when it runs and asks you to choose an Agent. This page does not write local files.",
+    "installLocalHint": "Requires skicli. Log in first for restricted content. The CLI resolves and pins versions when it runs and asks you to choose an Agent. This page does not write local files.",
     "repositoryCommandAction": "Local operation",
     "repositoryCommandActions": {
       "install": "Install skills",
@@ -222,8 +222,8 @@
         "cli": "CLI"
       },
       "cli": {
-        "description": "Install the SkillHub CLI locally to run skillhub install for skills.",
-        "command": "npm i -g @astron-team/skillhub"
+        "description": "Install the skicli locally to run skicli install for skills.",
+        "command": "npm i -g skicli"
       },
       "agent": {
         "description": "Send a prompt to your Agent to set up the SkillHub Registry",
@@ -231,9 +231,9 @@
         "commandTemplate": "Connect SkillHub using {{url}}"
       },
       "human": {
-        "description": "Use the SkillHub CLI to search for and install Skills",
-        "command": "npx @astron-team/skillhub@latest search <keyword> --registry https://www.example.com",
-        "commandTemplate": "npx @astron-team/skillhub@latest search <keyword> --registry {{url}}"
+        "description": "Use the skicli to search for and install Skills",
+        "command": "npx skicli@latest search <keyword> --registry https://www.example.com",
+        "commandTemplate": "npx skicli@latest search <keyword> --registry {{url}}"
       },
       "steps": {
         "configureEnv": {
@@ -439,6 +439,9 @@
       "findLabel": "Search labels",
       "allLabels": "All labels",
       "moreLabels": "More labels",
+      "namespace": "Namespace",
+      "allNamespaces": "All namespaces",
+      "chooseNamespace": "Select a namespace",
       "labels": "Labels",
       "all": "All",
       "noLabels": "No matching labels",
@@ -2415,7 +2418,7 @@
     "suiteMembershipMore": "Showing {{shown}} of {{total}} suite memberships. Remaining results are available through the paginated API.",
     "suiteMembershipUnavailable": "Currently unavailable",
     "installMethodClawhub": "ClawHub CLI",
-    "installMethodSkillhub": "SkillHub CLI",
+    "installMethodSkillhub": "skicli",
     "installCommandUnsafeVersion": "This version cannot be represented safely in a cross-platform command. Ask the publisher to correct it.",
     "download": "Download",
     "labelsSectionTitle": "Labels",
@@ -5279,5 +5282,39 @@
     "viewAllRequests": "View all handover requests",
     "fromPrefix": "From",
     "toPrefix": "To"
+  },
+  "skillEval": {
+    "title": "Eval",
+    "notice": "Private, maintainer-submitted results. Not a platform certification.",
+    "definition": "Test cases",
+    "definitionHint": "Paste a JSON definition. Creating a new definition starts a new comparison history; previous records remain stored. Use synthetic or approved test data.",
+    "save": "Save definition",
+    "export": "Copy current suite JSON",
+    "import": "Import report",
+    "importHint": "Paste a skicli report JSON for the current suite. Raw outputs are not needed.",
+    "submit": "Import report",
+    "current": "Current suite",
+    "empty": "No test definition yet.",
+    "history": "Recent reports for this definition",
+    "baseline": "Baseline",
+    "withSkill": "With Skill",
+    "lift": "Skill Lift",
+    "cases": "Cases",
+    "invalid": "Invalid JSON",
+    "error": "Request failed",
+    "loading": "Loading…",
+    "confirm": "Create a new definition? The current comparison history will be replaced in this view.",
+    "reportLabel": "Self-reported"
+  },
+  "adminConsole": {
+    "title": "Administration",
+    "overview": "Overview",
+    "subtitle": "Manage platform users, namespaces and member permissions.",
+    "usersDescription": "Search and filter accounts, approve or disable users, change platform roles and request password resets.",
+    "namespacesDescription": "Create and search namespaces, manage members and roles, transfer ownership, freeze, archive or restore namespaces.",
+    "manageUsers": "Manage users",
+    "manageNamespaces": "Manage namespaces",
+    "loadError": "Unable to load data. Check your permissions or try again.",
+    "retry": "Reload"
   }
 }
