@@ -47,6 +47,7 @@ public class SkillEvalAppService {
     @Transactional
     public Overview define(long skillId, long versionId, PlatformPrincipal actor, Map<Long, NamespaceRole> memberships,
             Definition definition, AuditRequestContext context) {
+        if (actor == null || "api_token".equals(actor.oauthProvider())) throw new DomainForbiddenException("error.forbidden");
         authorize(skillId, versionId, actor, memberships, true);
         validateDefinition(definition);
         UUID id = UUID.randomUUID();
@@ -73,9 +74,13 @@ public class SkillEvalAppService {
 
     private void authorize(long skillId, long versionId, PlatformPrincipal actor,
                            Map<Long, NamespaceRole> memberships, boolean write) {
-        // Session-only first release: never expand a restricted API token into session privileges.
-        if (actor == null || "api_token".equals(actor.oauthProvider())) throw new DomainForbiddenException("error.forbidden");
+        // CLI access is intentionally narrower than browser maintainer access.
+        if (actor == null) throw new DomainForbiddenException("error.forbidden");
+        boolean token = "api_token".equals(actor.oauthProvider());
+        if (token && !actor.tokenCapabilities().contains("skill:manage")) throw new DomainForbiddenException("error.forbidden");
         Skill skill = skills.findById(skillId).orElseThrow(() -> new DomainNotFoundException("error.skill.notFound", skillId));
+        if (token && !skill.getOwnerId().equals(actor.userId())) throw new DomainForbiddenException("error.forbidden");
+        if (token) ownerAccess.assertCanWrite(skill, actor.userId(), Set.of());
         Set<String> roles = actor.platformRoles() == null ? Set.of() : actor.platformRoles();
         NamespaceRole role = memberships == null ? null : memberships.get(skill.getNamespaceId());
         if (!(skill.getOwnerId().equals(actor.userId()) || role == NamespaceRole.OWNER || role == NamespaceRole.ADMIN
