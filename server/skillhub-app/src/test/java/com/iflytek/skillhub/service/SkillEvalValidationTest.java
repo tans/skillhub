@@ -48,6 +48,8 @@ class SkillEvalValidationTest {
         PlatformPrincipal other = new PlatformPrincipal("other", "Other", null, null, "local", Set.of());
         assertThrows(DomainForbiddenException.class, () -> service.get(1, 2, other, Map.of()));
         PlatformPrincipal owner = new PlatformPrincipal("owner", "Owner", null, null, "local", Set.of());
+        assertThrows(DomainForbiddenException.class, () -> service.get(1, 2, owner, Map.of()));
+        when(policy.isResponsible(skill, "owner")).thenReturn(true);
         when(versions.findById(2L)).thenReturn(Optional.of(new SkillVersion(3L, "1.0.0", "owner")));
         assertThrows(DomainNotFoundException.class, () -> service.get(1, 2, owner, Map.of()));
         verifyNoInteractions(repository);

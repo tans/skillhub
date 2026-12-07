@@ -29,6 +29,7 @@ import com.iflytek.skillhub.service.SkillSearchAppService;
 import com.iflytek.skillhub.search.SearchQuery;
 import com.iflytek.skillhub.search.SearchQueryService;
 import com.iflytek.skillhub.search.SearchResult;
+import com.iflytek.skillhub.support.NamespaceAccessTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -213,7 +214,7 @@ class CliSkillAppServiceTest {
 
     @Test
     void resolve_delegatesToQueryService() {
-        given(skillQueryService.resolveVersion("global", "demo", "2.0.0", null, null, "user-1", Map.of()))
+        given(skillQueryService.resolveVersion("global", "demo", "2.0.0", null, null, null, "user-1", Map.of()))
                 .willReturn(new SkillQueryService.ResolvedVersionDTO(
                         10L, "global", "demo", "2.0.0", 42L, "abc123", null,
                         "/api/v1/skills/global/demo/versions/2.0.0/download"
@@ -237,10 +238,10 @@ class CliSkillAppServiceTest {
                 "RECOGNIZED", List.of(),
                 new GithubSkillSourceResponse.UpstreamTag("AFTER_TAG", "REPOSITORY", "v1.3.2", "d".repeat(40), 3, null),
                 null);
-        given(skillQueryService.resolveVersion("github", "tdd", null, null, null, "user-1", Map.of()))
+        given(skillQueryService.resolveVersion("github", "tdd", null, null, null, null, "user-1", Map.of()))
                 .willReturn(new SkillQueryService.ResolvedVersionDTO(
                         10L, "github", "tdd", "0.0.0-gabc", 42L, "sha256:f", null, "/download"));
-        given(skillQueryService.resolveVersion("global", "demo", null, null, null, "user-1", Map.of()))
+        given(skillQueryService.resolveVersion("global", "demo", null, null, null, null, "user-1", Map.of()))
                 .willReturn(new SkillQueryService.ResolvedVersionDTO(
                         11L, "global", "demo", "1.0.0", 43L, "sha256:g", null, "/download"));
         given(sources.findPublishedSyncedVersion(42L)).willReturn(java.util.Optional.of(source));
@@ -297,8 +298,10 @@ class CliSkillAppServiceTest {
                 ? java.util.Optional.of(new com.iflytek.skillhub.domain.namespace.NamespaceMember(7L, actor, NamespaceRole.MEMBER))
                 : java.util.Optional.empty());
         var deleteService = new SkillDeleteAppService(
-                new com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy(namespaceRepository, members),
-                skillRepository, namespaceRepository, members, hardDelete, searchIndex);
+                new com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy(
+                        namespaceRepository, NamespaceAccessTestSupport.manual(members)),
+                skillRepository, namespaceRepository, NamespaceAccessTestSupport.manual(members),
+                hardDelete, searchIndex);
         var cli = new CliSkillAppService(skillSearchAppService, skillQueryService,
                 skillDownloadService, deleteService, skillPublishService);
         var controller = new com.iflytek.skillhub.controller.cli.CliSkillController(cli,
@@ -343,6 +346,7 @@ class CliSkillAppServiceTest {
         );
         var mockVersion = org.mockito.Mockito.mock(SkillVersion.class);
         given(mockVersion.getVersion()).willReturn("1.0.0");
+        given(mockVersion.getStatus()).willReturn(com.iflytek.skillhub.domain.skill.SkillVersionStatus.PUBLISHED);
         given(skillPublishService.publishFromEntries("global", entries, "user-1", SkillVisibility.PUBLIC, Set.of("USER"), false))
                 .willReturn(new SkillPublishService.PublishResult(1L, "test-skill", mockVersion));
 
@@ -352,6 +356,7 @@ class CliSkillAppServiceTest {
         assertEquals("test-skill", response.slug());
         assertEquals("1.0.0", response.version());
         assertEquals("PUBLIC", response.visibility());
+        assertEquals("PUBLISHED", response.status());
     }
 
     private boolean requiresInstallableLatest(SearchQuery query) {

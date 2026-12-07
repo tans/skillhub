@@ -31,7 +31,9 @@ spring:
     time-zone: UTC
   flyway:
     enabled: true
-    locations: classpath:db/migration
+    locations:
+      - classpath:db/migration
+      - classpath:db/jai-migration
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/skillhub}
     username: ${SPRING_DATASOURCE_USERNAME:skillhub}
@@ -137,6 +139,30 @@ spring:
             enable: ${SPRING_MAIL_SMTP_STARTTLS_ENABLE:false}
 
 skillhub:
+  handover:
+    enabled: ${SKILLHUB_HANDOVER_ENABLED:false}
+  ownership-conversion:
+    enabled: ${SKILLHUB_OWNERSHIP_CONVERSION_ENABLED:false}
+    batch-size: ${SKILLHUB_OWNERSHIP_CONVERSION_BATCH_SIZE:50}
+    interval-ms: ${SKILLHUB_OWNERSHIP_CONVERSION_INTERVAL_MS:60000}
+    initial-delay-ms: ${SKILLHUB_OWNERSHIP_CONVERSION_INITIAL_DELAY_MS:30000}
+  identity:
+    feishu-directory:
+      enabled: ${SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ENABLED:false}
+      organization-id: ${SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ORGANIZATION_ID:}
+      app-id: ${SKILLHUB_IDENTITY_FEISHU_DIRECTORY_APP_ID:}
+      app-secret: ${SKILLHUB_IDENTITY_FEISHU_DIRECTORY_APP_SECRET:}
+    directory:
+      enabled: ${SKILLHUB_IDENTITY_DIRECTORY_ENABLED:false}
+      groups-enabled: ${SKILLHUB_IDENTITY_DIRECTORY_GROUPS_ENABLED:false}
+      max-group-members: ${SKILLHUB_IDENTITY_DIRECTORY_MAX_GROUP_MEMBERS:1000}
+      organization-allowlist: ${SKILLHUB_IDENTITY_DIRECTORY_ORGANIZATION_ALLOWLIST:}
+      max-request-bytes: ${SKILLHUB_IDENTITY_DIRECTORY_MAX_REQUEST_BYTES:65536}
+      max-field-length: ${SKILLHUB_IDENTITY_DIRECTORY_MAX_FIELD_LENGTH:256}
+      max-filter-length: ${SKILLHUB_IDENTITY_DIRECTORY_MAX_FILTER_LENGTH:512}
+      max-patch-operations: ${SKILLHUB_IDENTITY_DIRECTORY_MAX_PATCH_OPERATIONS:32}
+      max-page-count: ${SKILLHUB_IDENTITY_DIRECTORY_MAX_PAGE_COUNT:100}
+      max-start-index: ${SKILLHUB_IDENTITY_DIRECTORY_MAX_START_INDEX:10000}
   notification:
     email:
       # Seed only when notification.email is absent; subsequent changes use the admin UI.
@@ -215,6 +241,7 @@ skillhub:
       check-sentinels-list: ${SKILLHUB_REDIS_SENTINEL_CHECK_SENTINELS_LIST:true}
   enterprise:
     oidc-login-enabled: ${SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED:false}
+    oidc-self-link-enabled: ${SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED:false}
     oidc-callback-base-uri: ${SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI:}
     organization-allowlist: ${SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST:}
     oidc:
@@ -307,6 +334,8 @@ skillhub:
     max-file-count: 100
     max-single-file-size: 10485760 # 10MB
     max-package-size: 104857600 # 100MB
+    # Detailed overview character limit (default 20,000; self-hosted deployments may raise it).
+    overview-max-length: ${SKILLHUB_PUBLISH_OVERVIEW_MAX_LENGTH:20000}
     # allowed-file-extensions: uses SkillPackagePolicy.ALLOWED_EXTENSIONS by default
     # Override via SKILLHUB_PUBLISH_ALLOWED_FILE_EXTENSIONS env var if needed
   profile:

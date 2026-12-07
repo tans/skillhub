@@ -21,6 +21,12 @@ import { validateReviewSearch } from '@/features/review/review-route-search'
 const ORIGINAL_URL_SEARCH = typeof window !== 'undefined' ? window.location.search : ''
 captureInvitationFragment()
 
+function toOptionalNumber(value: unknown): number | undefined {
+  if (typeof value === 'number' && Number.isInteger(value) && value > 0) return value
+  if (typeof value === 'string' && /^[1-9]\d*$/.test(value)) return Number(value)
+  return undefined
+}
+
 // Export for use in cli-auth page
 export { ORIGINAL_URL_SEARCH }
 
@@ -97,6 +103,7 @@ const RecommendationTopicPage = createLazyRouteComponent(() => import('@/pages/r
 const LandingPage = createLazyRouteComponent(() => import('@/pages/landing'), 'LandingPage')
 const HomePage = createLazyRouteComponent(() => import('@/pages/home'), 'HomePage')
 const LoginPage = createLazyRouteComponent(() => import('@/pages/login'), 'LoginPage')
+const OrganizationLoginConfirmationPage = createLazyRouteComponent(() => import('@/pages/organization-login-confirmation'), 'OrganizationLoginConfirmationPage')
 const DeviceAuthPage = createLazyRouteComponent(() => import('@/pages/device'), 'DeviceAuthPage')
 const RegisterPage = createLazyRouteComponent(() => import('@/pages/register'), 'RegisterPage')
 const ResetPasswordPage = createLazyRouteComponent(() => import('@/pages/reset-password'), 'ResetPasswordPage')
@@ -114,6 +121,7 @@ const dashboardRouteOptions = { silentFallback: true } satisfies LazyRouteOption
 
 const DashboardPage = createLazyRouteComponent(() => import('@/pages/dashboard'), 'DashboardPage', dashboardRouteOptions)
 const MySkillsPage = createLazyRouteComponent(() => import('@/pages/dashboard/my-skills'), 'MySkillsPage', dashboardRouteOptions)
+const HandoverRequestsPage = createLazyRouteComponent(() => import('@/pages/dashboard/handover-requests'), 'HandoverRequestsPage', dashboardRouteOptions)
 const PublishPage = createLazyRouteComponent(() => import('@/pages/dashboard/publish'), 'PublishPage', dashboardRouteOptions)
 const SuiteCreatePage = createLazyRouteComponent(
   () => import('@/pages/dashboard/suite-editor'),
@@ -286,11 +294,23 @@ const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'login',
   beforeLoad: redirectAuthenticated,
-  validateSearch: (search: Record<string, unknown>): { returnTo?: string; reason?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { returnTo?: string; reason?: string; enterpriseError?: 'unavailable' } => ({
     returnTo: isSafeAuthReturnTo(search.returnTo) ? search.returnTo : undefined,
     reason: typeof search.reason === 'string' ? search.reason : undefined,
+    enterpriseError: search.enterpriseError === 'unavailable' ? 'unavailable' : undefined,
   }),
   component: LoginPage,
+})
+
+const organizationLoginConfirmationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'login/organization-confirmation',
+  validateSearch: (search: Record<string, unknown>) => ({
+    attempt: typeof search.attempt === 'string' && search.attempt.length === 44 && /^[ab][A-Za-z0-9_-]{43}$/.test(search.attempt)
+      ? search.attempt
+      : undefined,
+  }),
+  component: OrganizationLoginConfirmationPage,
 })
 
 const registerRoute = createRoute({
@@ -395,9 +415,10 @@ const joinRoute = createRoute({
 const skillDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/space/$namespace/$slug',
-  validateSearch: (search: Record<string, unknown>): { returnTo?: string; version?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { returnTo?: string; version?: string; skillId?: number } => ({
     returnTo: typeof search.returnTo === 'string' && search.returnTo.startsWith('/') ? search.returnTo : undefined,
     version: typeof search.version === 'string' && search.version ? search.version : undefined,
+    skillId: toOptionalNumber(search.skillId),
   }),
   component: SkillDetailPage,
 })
@@ -405,9 +426,10 @@ const skillDetailRoute = createRoute({
 const skillVersionCompareRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/space/$namespace/$slug/compare',
-  validateSearch: (search: Record<string, unknown>): { from: string; to: string } => ({
+  validateSearch: (search: Record<string, unknown>): { from: string; to: string; skillId?: number } => ({
     from: typeof search.from === 'string' ? search.from : '',
     to: typeof search.to === 'string' ? search.to : '',
+    skillId: toOptionalNumber(search.skillId),
   }),
   component: SkillVersionComparePage,
 })
@@ -430,6 +452,13 @@ const dashboardSkillsRoute = createRoute({
     filter: typeof search.filter === 'string' && search.filter ? search.filter : undefined,
   }),
   component: MySkillsPage,
+})
+
+const dashboardHandoverRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'dashboard/handover',
+  beforeLoad: requireAuth,
+  component: HandoverRequestsPage,
 })
 
 const dashboardPublishRoute = createRoute({
@@ -556,13 +585,66 @@ const dashboardOrganizationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'dashboard/organizations',
   beforeLoad: requireAuth,
+  validateSearch: (search: Record<string, unknown>): { oidcLink?: 'linked' | 'restart' | 'unavailable' } => ({
+    oidcLink: search.oidcLink === 'linked' || search.oidcLink === 'restart' || search.oidcLink === 'unavailable'
+      ? search.oidcLink : undefined,
+  }),
   component: OrganizationsPage,
 })
+
+export type OrganizationDetailSearch = {
+  section?: 'members' | 'identity' | 'employees'
+  view?: 'login' | 'directory' | 'feishu-history' | 'first-login' | 'entitlements'
+  membershipId?: string
+  mappingId?: string
+  runId?: string
+  sourceId?: string
+  q?: string
+  page?: number
+  memberPage?: number
+  fromMembers?: true
+  fromList?: true
+}
+
+function organizationListPage(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 2_147_483_647 ? value : undefined
+}
+
+function organizationResourceId(value: unknown): string | undefined {
+  return typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(value) ? value : undefined
+}
 
 const dashboardOrganizationMembersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'dashboard/organizations/$organizationId',
   beforeLoad: requireAuth,
+  validateSearch: (search: Record<string, unknown>): OrganizationDetailSearch => {
+    const { section } = search
+    if (section === 'members') {
+      const page = organizationListPage(search.page)
+      return page ? { section, page } : { section }
+    }
+    const mappingId = section === 'identity' && search.view === 'entitlements' ? organizationResourceId(search.mappingId) : undefined
+    if (section === 'employees' || (section === 'identity' && mappingId)) {
+      const membershipId = organizationResourceId(search.membershipId)
+      const runId = mappingId ? organizationResourceId(search.runId) : undefined
+      const q = typeof search.q === 'string' ? search.q.trim().slice(0, 100) : undefined
+      const page = organizationListPage(search.page)
+      const fromMembers = search.fromMembers === true
+      const memberPage = fromMembers ? organizationListPage(search.memberPage) : undefined
+      const fromList = !!membershipId && search.fromList === true
+      return { section, ...(mappingId && { view: 'entitlements', mappingId }), ...(membershipId && { membershipId }), ...(runId && { runId }),
+        ...(q && { q }), ...(page && { page }), ...(fromMembers && { fromMembers }), ...(memberPage && { memberPage }), ...(fromList && { fromList }) }
+    }
+    if (section === 'login' || section === 'directory') return { section: 'identity', view: section }
+    if (section === 'runs') return { section: 'identity', view: 'feishu-history' }
+    if (section === 'identity') {
+      const view = allowedSearchValue(search.view, ['login', 'directory', 'feishu-history', 'first-login', 'entitlements'])
+      const sourceId = view === 'directory' ? organizationResourceId(search.sourceId) : undefined
+      return view ? { section, view, ...(sourceId && { sourceId }) } : { section }
+    }
+    return {}
+  },
   component: OrganizationMembersPage,
 })
 
@@ -570,6 +652,9 @@ const dashboardNamespaceMembersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'dashboard/namespaces/$slug/members',
   beforeLoad: requireAuth,
+  validateSearch: (search: Record<string, unknown>): { view?: 'ownership-remediation' } => (
+    search.view === 'ownership-remediation' ? { view: search.view } : {}
+  ),
   component: NamespaceMembersPage,
 })
 
@@ -850,6 +935,7 @@ const routeTree = rootRoute.addChildren([
   landingRoute,
   skillsRoute,
   loginRoute,
+  organizationLoginConfirmationRoute,
   registerRoute,
   resetPasswordRoute,
   privacyRoute,
@@ -864,6 +950,7 @@ const routeTree = rootRoute.addChildren([
   skillVersionCompareRoute,
   dashboardRoute,
   dashboardSkillsRoute,
+  dashboardHandoverRoute,
   dashboardPublishRoute,
   dashboardSuitesRoute,
   dashboardSuiteManagementRoute,
