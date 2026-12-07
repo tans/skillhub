@@ -79,7 +79,10 @@ public class SkillEvalAppService {
         boolean token = "api_token".equals(actor.oauthProvider());
         if (token && !actor.tokenCapabilities().contains("skill:manage")) throw new DomainForbiddenException("error.forbidden");
         Skill skill = skills.findById(skillId).orElseThrow(() -> new DomainNotFoundException("error.skill.notFound", skillId));
-        if (token && !skill.getOwnerId().equals(actor.userId())) throw new DomainForbiddenException("error.forbidden");
+        String ownerId = skill.getOwnerId();
+        if (token && (ownerId == null || !ownerId.equals(actor.userId()))) {
+            throw new DomainForbiddenException("error.forbidden");
+        }
         if (token) ownerAccess.assertCanWrite(skill, actor.userId(), Set.of());
         Set<String> roles = actor.platformRoles() == null ? Set.of() : actor.platformRoles();
         NamespaceRole role = memberships == null ? null : memberships.get(skill.getNamespaceId());
