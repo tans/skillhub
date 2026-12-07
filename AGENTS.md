@@ -32,6 +32,11 @@ Read [README](./README.md) for setup and [CONTRIBUTING](./CONTRIBUTING.md) for c
 
 ## Downstream customizations
 
+- Read [the Jai customization inventory](./jai-custom.md) before changing
+  downstream behavior or integrating upstream. Update the inventory in the same
+  change when a customization is added, changed, or retired. For every upstream
+  sync, review all entries against the incoming revision and record the decision
+  and verification for each affected behavior before merging.
 - Keep each downstream customization in a separate file where practical. If it
   spans multiple files, keep its main implementation separate and limit changes
   to upstream files to the imports, registration, or calls needed to integrate it.
