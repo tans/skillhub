@@ -1,6 +1,6 @@
 # Jai SkillHub 二次开发清单
 
-这份清单记录 `tans/skillhub` 相对官方 `iflytek/skillhub` 需要维护的功能、行为和产品路线。首次盘点于 2026-12-07，基于[下游源码 `9026d5cb`](https://github.com/tans/skillhub/tree/9026d5cbebf588ae70411213259f033b39b492e4)、[官方源码 `96e491b`](https://github.com/iflytek/skillhub/tree/96e491b2748e4d8556a8b6306f48b4a777cad985)和[同步 PR #5 的差异](https://github.com/tans/skillhub/compare/iflytek:main...tans:integration/upstream-sync-20261205)。清单中的实现状态以源码为准，发布和生产验收以各自的记录为准。
+这份清单记录 `tans/skillhub` 相对官方 `iflytek/skillhub` 需要维护的功能、行为和产品路线。2026-12-07 的[同步 PR #5](https://github.com/tans/skillhub/pull/5) 已将官方 [`faee21d`](https://github.com/iflytek/skillhub/commit/faee21dc5cd91eafddf2865305362b4dcb6125c6) 合入下游 [`d5a78cbf`](https://github.com/tans/skillhub/commit/d5a78cbfba2a45ccc93d542261a73ad36f73d2b1)。清单中的实现状态以源码为准，发布和生产验收以各自的记录为准。
 
 ## 官方尚无同等实现，独立维护
 
@@ -23,9 +23,9 @@
 | `skicli` 是默认客户端 | 官方使用仓库内的 `skillhub` CLI。Jai 默认安装独立维护的 [`tans/skicli`](https://github.com/tans/skicli)，面向 `skillhub.minapp.xin`，保留 `SKICLI_*` 环境变量。已发布的 `skicli@0.2.0` 使用 `~/.skicli/` 保存用户状态，技能目录仍使用 `.skillcli/metadata.json`。官网安装入口、技能及套件命令和引导文档应一致。详见[下游交付说明](docs/skicli-downstream-rollout.md)和 [PR #1](https://github.com/tans/skillhub/pull/1)。 | 保留默认客户端和现有 REST、包格式及 ClawHub 兼容。官方 CLI 改进按需移植到独立客户端，核对实际发布版本后再更新下游命令和帮助包。 |
 | Minapp 独立部署 | `deploy/minapp` 维护站点专用 Compose 覆盖、备份与回退、Web 镜像覆盖，以及与旧后端搭配时的站点展示配置。详见[部署手册](deploy/minapp/README.md)和[管理后台发布说明](deploy/minapp/ADMIN.md)。 | 保留站点部署约定。旧后端兼容开关随实际部署版本重估，确认接口可用后可移除。源码同步、镜像发布和数据库升级分别核验。 |
 
-## 待合并的同步处理与研究
+## 迁移与待合并事项
 
-- **Flyway 迁移编号（PR #5）。** 官方 `V` 编号与 SQL 原样保留。Jai 的幂等迁移放在 `db/jai-migration/`，使用 `R__jai_<顺序>_<说明>.sql`，由 Flyway 在版本迁移之后执行。Eval 使用 `R__jai_0001_skill_eval.sql`。2026-12-07 只读核对生产库最新版本为 V129。已执行过旧 Eval V130 的环境须单独核对历史及数据，并先在隔离环境验证。详见[同步说明](deploy/minapp/upstream-sync-20261205.md)。
+- **Flyway 迁移编号。** 官方 `V` 编号与 SQL 原样保留。Jai 的幂等迁移放在 `db/jai-migration/`，使用 `R__jai_<顺序>_<说明>.sql`，由 Flyway 在版本迁移之后执行。Eval 使用 `R__jai_0001_skill_eval.sql`。2026-12-07 已只读核对生产库的 V129 历史，并在隔离实例恢复真实备份、升级到 V142。已执行过旧 Eval V130 的环境须单独核对历史及数据，并先在隔离环境验证。详见[同步说明](deploy/minapp/upstream-sync-20261205.md)。
 - **Eval CLI 上传（服务端与客户端均待合并）。** [SkillHub #6](https://github.com/tans/skillhub/pull/6) 提供摘要上传接口和授权，[skicli #6](https://github.com/tans/skicli/pull/6) 提供下载用例与上传结果的命令。按[跨仓库发布检查](docs/skicli-downstream-rollout.md#cross-repository-release-checks)核对版本配对和权限后，再更新对外引导。
 - **Skills over MCP（研究）。** 已有[整合研究](docs/skills-over-mcp.md)，当前盘点未发现下游服务实现。实现后再按届时的官方支持情况登记。
 
