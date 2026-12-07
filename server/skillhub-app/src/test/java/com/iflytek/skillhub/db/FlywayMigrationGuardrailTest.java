@@ -17,18 +17,18 @@ import org.junit.jupiter.api.Test;
 class FlywayMigrationGuardrailTest {
 
     private static final Pattern VERSIONED_MIGRATION_PATTERN =
-            Pattern.compile("^V(?<version>\\d+|130_1)__(?<description>.+)\\.sql$");
+            Pattern.compile("^V(?<version>\\d+)__(?<description>.+)\\.sql$");
 
     @Test
     void versionedMigrations_mustUseUniqueVersions() throws IOException {
-        Map<String, List<String>> versions = new LinkedHashMap<>();
+        Map<Integer, List<String>> versions = new LinkedHashMap<>();
 
         for (Path file : migrationFiles()) {
             Matcher matcher = VERSIONED_MIGRATION_PATTERN.matcher(file.getFileName().toString());
             if (!matcher.matches()) {
                 continue;
             }
-            String version = matcher.group("version").equals("130_1") ? "130.1" : Integer.toString(Integer.parseInt(matcher.group("version")));
+            int version = Integer.parseInt(matcher.group("version"));
             versions.computeIfAbsent(version, ignored -> new ArrayList<>())
                     .add(relativeToRepo(file));
         }
@@ -46,9 +46,7 @@ class FlywayMigrationGuardrailTest {
         List<Integer> versions = migrationFiles().stream()
                 .map(path -> VERSIONED_MIGRATION_PATTERN.matcher(path.getFileName().toString()))
                 .filter(Matcher::matches)
-                .map(matcher -> matcher.group("version"))
-                .filter(version -> !version.equals("130_1"))
-                .map(Integer::parseInt)
+                .map(matcher -> Integer.parseInt(matcher.group("version")))
                 .sorted()
                 .toList();
 

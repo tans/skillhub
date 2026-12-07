@@ -25,7 +25,7 @@
 
 ## 待合并的同步处理与研究
 
-- **Flyway 版本冲突（PR #5 待合并）。** 下游 Eval 的 `V130__skill_eval.sql` 保持原字节，PR 将官方 SCIM 的 `V130` 调整为 `130.1`。同步前核对已有 Flyway 历史并用生产备份在 staging 做恢复和升级演练。已应用官方 SCIM `V130` 的库需要单独评估迁移路径。详见 [PR #5 同步说明](https://github.com/tans/skillhub/blob/f27c4be5f5fc537893c041959ddf88b63789c4f8/deploy/minapp/upstream-sync-20261205.md)。
+- **Flyway 迁移编号（PR #5）。** 官方 `V` 编号与 SQL 原样保留。Jai 的幂等迁移使用 `R__jai_<顺序>_<说明>.sql`，由 Flyway 在版本迁移之后执行。Eval 使用 `R__jai_0001_skill_eval.sql`。2026-12-07 只读核对生产库最新版本为 V129。已执行过旧 Eval V130 的环境须单独核对历史及数据，并先在隔离环境验证。详见[同步说明](deploy/minapp/upstream-sync-20261205.md)。
 - **Eval CLI 上传（服务端与客户端均待合并）。** [SkillHub #6](https://github.com/tans/skillhub/pull/6) 提供摘要上传接口和授权，[skicli #6](https://github.com/tans/skicli/pull/6) 提供下载用例与上传结果的命令。按[跨仓库发布检查](docs/skicli-downstream-rollout.md#cross-repository-release-checks)核对版本配对和权限后，再更新对外引导。
 - **Skills over MCP（研究）。** 已有[整合研究](docs/skills-over-mcp.md)，当前盘点未发现下游服务实现。实现后再按届时的官方支持情况登记。
 

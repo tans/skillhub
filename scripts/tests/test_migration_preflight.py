@@ -20,7 +20,6 @@ class PreflightTest(unittest.TestCase):
     def test_status_and_rename_boundaries(self):
         path = PREFIX + "V001__new.sql"
         self.assertEqual(m.introduced_version(dict(filename=path, status="added")), 1)
-        self.assertEqual(str(m.introduced_version(dict(filename=PREFIX + "V130_1__scim.sql", status="added"))), "130.1")
         for status in ("modified", "removed", "copied"):
             self.assertIsNone(m.introduced_version(dict(filename=path, status=status)))
         self.assertIsNone(m.introduced_version(dict(filename=path, status="renamed",
