@@ -51,7 +51,7 @@ class ApiTokenCapabilityCatalogTest {
             Policy original = baseline.get(key);
             if (original == null) {
                 assertTrue(additions.contains(key), "Unclassified new policy: " + key);
-                assertEquals(ACCOUNT_ROUTES.getOrDefault(key, "skill:read"), policy.requiredScope(), key);
+                assertEquals(SCOPED_ADDITIONS.getOrDefault(key, "skill:read"), policy.requiredScope(), key);
             } else {
                 String expected = "skill:publish".equals(original.scope())
                         ? replacement(original) : original.scope();
@@ -105,10 +105,12 @@ class ApiTokenCapabilityCatalogTest {
                 boolean before = oldAllowed(baseline, parts[0], path, stored);
                 boolean after = scopes.authorize(parts[0], path, stored).allowed();
                 if (additions().stream().anyMatch(key -> matchesRequest(key, parts[0], path))) {
-                    String required = ACCOUNT_ROUTES.entrySet().stream()
+                    String required = SCOPED_ADDITIONS.entrySet().stream()
                             .filter(entry -> matchesRequest(entry.getKey(), parts[0], path))
                             .map(Map.Entry::getValue).findFirst().orElse("skill:read");
-                    assertEquals(stored.contains(required), after, request + " " + stored);
+                    boolean expected = stored.contains(required)
+                            || ("skill:manage".equals(required) && stored.contains("skill:publish"));
+                    assertEquals(expected, after, request + " " + stored);
                 } else {
                     assertEquals(before, after, request + " " + stored);
                 }
@@ -154,13 +156,15 @@ class ApiTokenCapabilityCatalogTest {
         return "skill:submit";
     }
 
-    private static final Map<String, String> ACCOUNT_ROUTES = Map.of(
+    private static final Map<String, String> SCOPED_ADDITIONS = Map.of(
             "GET /api/v1/me/skills", "skill:read",
             "GET /api/v1/namespaces/*/members", "namespace:read",
             "GET /api/v1/namespaces/*/member-candidates", "namespace:manage",
             "POST /api/v1/namespaces/*/members", "namespace:manage",
             "DELETE /api/v1/namespaces/*/members/*", "namespace:manage",
-            "PUT /api/v1/namespaces/*/members/*/role", "namespace:manage");
+            "PUT /api/v1/namespaces/*/members/*/role", "namespace:manage",
+            "GET /api/v1/skill-evals/*/*", "skill:manage",
+            "POST /api/v1/skill-evals/*/*/reports", "skill:manage");
 
     private Set<String> additions() {
         Set<String> keys = new HashSet<>();
@@ -170,7 +174,7 @@ class ApiTokenCapabilityCatalogTest {
             keys.add("PUT " + prefix + "/skills/*/subscription");
             keys.add("DELETE " + prefix + "/skills/*/subscription");
         }
-        keys.addAll(ACCOUNT_ROUTES.keySet());
+        keys.addAll(SCOPED_ADDITIONS.keySet());
         keys.add("GET /api/cli/v1/github-repositories/*/install-plan");
         keys.add("GET /api/web/github-repositories/*/install-plan");
         return keys;
