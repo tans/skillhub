@@ -62,8 +62,8 @@ class SkillEvalValidationTest {
         Skill skill = new Skill(10L, "demo", "owner", SkillVisibility.PRIVATE);
         when(skills.findById(1L)).thenReturn(Optional.of(skill));
         when(versions.findById(2L)).thenReturn(Optional.of(new SkillVersion(1L, "1.0.0", "owner")));
-        PlatformPrincipal token = new PlatformPrincipal("owner", "Owner", null, "api_token", Set.of(), Set.of("skill:manage"));
-        PlatformPrincipal other = new PlatformPrincipal("other", "Other", null, "api_token", Set.of("SUPER_ADMIN"), Set.of("skill:manage"));
+        PlatformPrincipal token = new PlatformPrincipal("owner", "Owner", null, null, "api_token", Set.of(), Set.of("skill:manage"));
+        PlatformPrincipal other = new PlatformPrincipal("other", "Other", null, null, "api_token", Set.of("SUPER_ADMIN"), Set.of("skill:manage"));
         assertDoesNotThrow(() -> service.get(1, 2, token, Map.of()));
         verify(policy).assertCanWrite(skill, "owner", Set.of());
         assertThrows(DomainForbiddenException.class, () -> service.get(1, 2, other, Map.of()));
