@@ -55,6 +55,24 @@ class SkillEvalValidationTest {
         verifyNoInteractions(repository);
     }
 
+    @Test void scopedTokenCanReadOwnSuiteButCannotDefineOrReadOtherOwners() {
+        SkillRepository skills = mock(SkillRepository.class);
+        SkillVersionRepository versions = mock(SkillVersionRepository.class);
+        SkillOwnerAccessPolicy policy = mock(SkillOwnerAccessPolicy.class);
+        SkillEvalRepository repository = mock(SkillEvalRepository.class);
+        SkillEvalAppService service = new SkillEvalAppService(skills, versions, policy, repository, mock(AuditLogService.class));
+        Skill skill = new Skill(10L, "demo", "owner", SkillVisibility.PRIVATE);
+        when(skills.findById(1L)).thenReturn(Optional.of(skill));
+        when(policy.isResponsible(skill, "owner")).thenReturn(true);
+        when(versions.findById(2L)).thenReturn(Optional.of(new SkillVersion(1L, "1.0.0", "owner")));
+        PlatformPrincipal token = new PlatformPrincipal("owner", "Owner", null, null, "api_token", Set.of(), Set.of("skill:manage"));
+        PlatformPrincipal other = new PlatformPrincipal("other", "Other", null, null, "api_token", Set.of("SUPER_ADMIN"), Set.of("skill:manage"));
+        assertDoesNotThrow(() -> service.get(1, 2, token, Map.of()));
+        verify(policy).assertCanWrite(skill, "owner", Set.of());
+        assertThrows(DomainForbiddenException.class, () -> service.get(1, 2, other, Map.of()));
+        assertThrows(DomainForbiddenException.class, () -> service.define(1, 2, token, Map.of(), definition, null));
+    }
+
     private ImportReport report(String id, int repeats, int baseline, int skill) {
         return new ImportReport(UUID.randomUUID(), suite.id(), "codex", "test-model", "promptfoo",
                 List.of(new CaseResult(id, repeats, baseline, skill)));
