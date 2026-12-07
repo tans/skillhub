@@ -30,7 +30,7 @@ Keep search, login, install and check on the same registry. Use explicit `--regi
 
 Use `--json` for machine-readable output and do not expect interactive prompts. Capture status and output; retain public error messages and requestId for registry errors. Suite check's `ok: false` may simply indicate changes, so inspect its fields. `--check` is a preview option on applicable upgrade/sync commands, not a universal option.
 
-For directory conflicts, inspect source ownership before using `--force`: it does not take over unmanaged or different-source targets. Preserve files and metadata before recovering inventory. Do not delete all of `~/.skillcli`; it also holds other registry credentials and installation records.
+For directory conflicts, inspect source ownership before using `--force`: it does not take over unmanaged or different-source targets. Preserve files and metadata before recovering inventory. Do not delete all of `~/.skicli`; it also holds other registry credentials and installation records.
 
 ## Installation
 
@@ -70,7 +70,7 @@ The active registry is resolved in the following priority order:
 
 1. `--registry <url>` command-line argument
 2. `SKICLI_REGISTRY` environment variable
-3. `registry` in `~/.skillcli/config.json`
+3. `registry` in `~/.skicli/config.json`
 4. Default value `https://skillhub.minapp.xin`
 
 ```bash
@@ -99,7 +99,7 @@ Token resolution priority:
 
 1. `--token <token>` command-line argument
 2. `SKICLI_TOKEN` environment variable
-3. Token stored in `~/.skillcli/credentials.json` (per registry)
+3. Token stored in `~/.skicli/credentials.json` (per registry)
 
 ### Login
 
@@ -113,7 +113,7 @@ skicli login --token sk_xxx
 skicli login --token sk_xxx --registry https://skillhub.example.com
 ```
 
-`login` validates the token, stores it in `~/.skillcli/credentials.json`, and writes the registry to `~/.skillcli/config.json`.
+`login` validates the token, stores it in `~/.skicli/credentials.json`, and writes the registry to `~/.skicli/config.json`.
 
 Both files are updated non-destructively: skicli changes only its own `tokens` and `registry`
 fields and preserves unknown fields written by other compatible tools.
@@ -496,7 +496,7 @@ Update mechanism:
 ## Local File Structure
 
 ```
-~/.skillcli/
+~/.skicli/
 ├── config.json           # User configuration (registry, defaultAgent, etc.)
 ├── credentials.json      # API tokens (stored per registry, permissions 0600)
 └── inventory.json        # Installed skills inventory
@@ -749,7 +749,7 @@ Check or execute CLI self-update.
 
 ## Security Notes
 
-- Tokens are stored only in user directory `~/.skillcli/credentials.json`
+- Tokens are stored only in user directory `~/.skicli/credentials.json`
 - On Linux/macOS, credential file permissions are automatically set to `0600`
 - Tokens are never written to any project-local files
 - Remote delete operations require explicit confirmation or `--hard` parameter
@@ -867,3 +867,6 @@ skicli repository upgrade 123456 --agent codex --registry https://skillhub.examp
 Checks are read-only. Use `--agent` and/or `--dir` to filter existing targets; `--scope` is installation-only. Compare exact versions and fingerprints rather than commit equality. Do not add new upstream members or delete local files for removed/unavailable members. Legacy metadata stays readable without a forced migration.
 
 Local edits, other owners, disabled state, source checks, locks and inventory consistency remain protected. Safe targets can upgrade independently while protected targets remain unchanged. Any protected or failed item makes the overall result nonzero, with explicit per-target results. Runtime failure retains completed work and reports later unattempted targets. No batch `--force`, cross-directory atomicity, new repository installation ledger or server installation telemetry is introduced. Existing download quotas apply. The Web offers commands only and cannot know local installation or drift counts.
+
+
+> State directory migration: 0.2.0 uses `~/.skicli/` for user state. Earlier releases use `~/.skillcli/`. Per-skill installation metadata remains at `.skillcli/metadata.json`. Legacy state is not automatically migrated. Preserve backups and finish pending operations before upgrading and logging in again. Never force-adopt an old installation.
