@@ -1,6 +1,10 @@
 package com.iflytek.skillhub.controller.portal;
 
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.iflytek.skillhub.config.SkillEvalHookProperties;
+import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
+import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.controller.BaseApiController;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.dto.ApiResponse;
@@ -9,7 +13,14 @@ import com.iflytek.skillhub.dto.SkillEvalDtos.*;
 import com.iflytek.skillhub.service.AuditRequestContext;
 import com.iflytek.skillhub.service.SkillEvalAppService;
 import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
 import java.util.Map;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.UUID;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -17,10 +28,15 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/skill-evals/{skillId}/{versionId}")
 public class SkillEvalController extends BaseApiController {
     private final SkillEvalAppService service;
+    private final SkillEvalHookProperties hookProperties;
+    private final ObjectMapper mapper;
 
-    public SkillEvalController(ApiResponseFactory factory, SkillEvalAppService service) {
+    public SkillEvalController(ApiResponseFactory factory, SkillEvalAppService service,
+                               SkillEvalHookProperties hookProperties, ObjectMapper mapper) {
         super(factory);
         this.service = service;
+        this.hookProperties = hookProperties;
+        this.mapper = mapper;
     }
 
     @GetMapping
@@ -44,5 +60,44 @@ public class SkillEvalController extends BaseApiController {
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
             @RequestBody ImportReport report, HttpServletRequest request) {
         return ok("skill.eval.saved", service.submit(skillId, versionId, actor, roles, report, AuditRequestContext.from(request)));
+    }
+
+    @PutMapping("/runs/{eventId}")
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+            required = true,
+            content = @io.swagger.v3.oas.annotations.media.Content(
+                    mediaType = "application/json",
+                    schema = @io.swagger.v3.oas.annotations.media.Schema(implementation = RunUpdate.class)))
+    public ApiResponse<Void> updateRun(@PathVariable long skillId, @PathVariable long versionId,
+            @PathVariable UUID eventId,
+            @RequestHeader("X-SkillHub-Signature") String signature, HttpServletRequest request) {
+        byte[] body;
+        try { body = request.getInputStream().readNBytes(220_001); }
+        catch (IOException exception) { throw new DomainBadRequestException("error.skill.eval.invalid"); }
+        if (body.length > 220_000) throw new DomainBadRequestException("error.skill.eval.invalid");
+        verifySignature(signature, body);
+        RunUpdate update;
+        try { update = mapper.readValue(body, RunUpdate.class); }
+        catch (Exception exception) { throw new DomainBadRequestException("error.skill.eval.invalid"); }
+        service.updateRun(skillId, versionId, eventId, update);
+        return ok("skill.eval.saved", null);
+    }
+
+    private void verifySignature(String signature, byte[] body) {
+        if (!hookProperties.isEnabled() || signature == null || !signature.startsWith("sha256=")) {
+            throw new DomainForbiddenException("error.forbidden");
+        }
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(hookProperties.getSigningSecret().getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            String expected = "sha256=" + HexFormat.of().formatHex(mac.doFinal(body));
+            if (!MessageDigest.isEqual(expected.getBytes(StandardCharsets.US_ASCII), signature.getBytes(StandardCharsets.US_ASCII))) {
+                throw new DomainForbiddenException("error.forbidden");
+            }
+        } catch (DomainForbiddenException exception) {
+            throw exception;
+        } catch (Exception exception) {
+            throw new DomainForbiddenException("error.forbidden");
+        }
     }
 }

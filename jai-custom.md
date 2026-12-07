@@ -6,7 +6,7 @@
 
 | 功能 | 当前实现和需要保留的行为 | 同步时怎么核对 |
 | --- | --- | --- |
-| 私有 Skill Eval 工作区 | 维护者按技能版本维护评测用例，在本地完成有技能和无技能的配对评测，再导入汇总并查看通过率差。评测定义有独立修订，结果受维护权限保护。详见 [Eval V1](docs/skicli-eval-v1.md)和 [PR #3](https://github.com/tans/skillhub/pull/3)。 | 保留版本隔离、维护者读写权限和既有评测数据。官方内置技能的评测数据与此工作区用途不同。若官方引入同类工作区，核对权限、报告协议和数据迁移后重估。 |
+| 私有 Skill Eval 工作区与上传自动评测 | 维护者按技能版本维护评测用例，在本地完成有技能和无技能的配对评测，再导入汇总并查看通过率差。上传版本会创建评测运行记录，通过安全扫描后由 hook 通知 Multica，回调可写入评测 Skill、Harness、agent、模型、分数及扩展报告。评估页展示投递状态和可扩展报告区块。详见 [Eval V1 与自动化协议](docs/skicli-eval-v1.md)。 | 保留版本隔离、维护者读写权限、扫描门禁和既有评测数据。官方内置技能的评测数据与此工作区用途不同。对接 Multica 后核对 webhook 签名、幂等投递、回调校验、权限和迁移。若官方引入同类工作区，核对权限、报告协议和数据迁移后重估。 |
 
 ## 官方已有相关能力，每次同步重估差异
 
@@ -25,7 +25,7 @@
 
 ## 迁移、发布与研究
 
-- **Flyway 迁移编号。** 官方 `V` 编号与 SQL 原样保留。Jai 的幂等迁移放在 `db/jai-migration/`，使用 `R__jai_<顺序>_<说明>.sql`，由 Flyway 在版本迁移之后执行。Eval 使用 `R__jai_0001_skill_eval.sql`。2026-12-07 已只读核对生产库的 V129 历史，并在隔离实例恢复真实备份、升级到 V142。已执行过旧 Eval V130 的环境须单独核对历史及数据，并先在隔离环境验证。详见[同步说明](deploy/minapp/upstream-sync-20261205.md)。
+- **Flyway 迁移编号。** 官方 `V` 编号与 SQL 原样保留。Jai 的幂等迁移放在 `db/jai-migration/`，使用 `R__jai_<顺序>_<说明>.sql`，由 Flyway 在版本迁移之后执行。Eval 使用 `R__jai_0001_skill_eval.sql` 和 `R__jai_0002_skill_eval_automation.sql`。2026-12-07 已只读核对生产库的 V129 历史，并在隔离实例恢复真实备份、升级到 V142。已执行过旧 Eval V130 的环境须单独核对历史及数据，并先在隔离环境验证。详见[同步说明](deploy/minapp/upstream-sync-20261205.md)。
 - **Eval CLI 上传（服务端与客户端源码已合并）。** [SkillHub #6](https://github.com/tans/skillhub/pull/6) 提供摘要上传接口和授权，[skicli #6](https://github.com/tans/skicli/pull/6) 提供下载用例与上传结果的命令。对外发布时按[跨仓库发布检查](docs/skicli-downstream-rollout.md#cross-repository-release-checks)核对实际部署版本、npm 包和权限。
 - **Skills over MCP（研究）。** 已有[整合研究](docs/skills-over-mcp.md)，当前盘点未发现下游服务实现。实现后再按届时的官方支持情况登记。
 

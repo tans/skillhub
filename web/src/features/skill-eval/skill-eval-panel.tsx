@@ -11,7 +11,71 @@ interface EvalCase { id: string; prompt: string; acceptance: string[]; forbidden
 interface Suite { id: string; definition: { cases: EvalCase[] }; createdAt: string }
 interface CaseResult { caseId: string; repeats: number; baselinePassed: number; skillPassed: number }
 interface Report { id: string; suiteId: string; agent: string; model: string; engine: string; cases: CaseResult[]; createdAt: string }
-interface Overview { suite: Suite | null; reports: Report[] }
+interface EvalRun {
+  eventId: string
+  skillVersion: string
+  versionStatus: string
+  manifestSha256: string
+  status: string
+  evaluationSkill?: string | null
+  evaluationSkillVersion?: string | null
+  suiteRef?: string | null
+  suiteVersion?: string | null
+  agentId?: string | null
+  runtimeId?: string | null
+  model?: string | null
+  score?: number | null
+  summary?: string | null
+  multicaIssueId?: string | null
+  report: Record<string, unknown>
+  hookStatus: string
+  hookAttempts: number
+  hookLastErrorCode?: string | null
+  createdAt: string
+  finishedAt?: string | null
+}
+interface Overview { suite: Suite | null; reports: Report[]; runs: EvalRun[] }
+
+function EvalRunReport({ report }: { report: Record<string, unknown> }) {
+  const { t } = useTranslation()
+  const sections = Array.isArray(report.sections) ? report.sections.filter(isRecord) : []
+  const agents = Array.isArray(report.agents) ? report.agents.filter(isRecord) : []
+  const cases = Array.isArray(report.cases) ? report.cases.filter(isRecord) : []
+  const metrics = isRecord(report.metrics) ? report.metrics : null
+  const artifacts = Array.isArray(report.artifacts) ? report.artifacts.filter(isRecord) : []
+  const known = new Set(['summary', 'metrics', 'sections', 'agents', 'cases', 'artifacts'])
+  const extra = Object.fromEntries(Object.entries(report).filter(([key]) => !known.has(key)))
+  return <div className="space-y-3">
+    {typeof report.summary === 'string' ? <p className="text-sm leading-6">{report.summary}</p> : null}
+    {metrics ? <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{Object.entries(metrics).map(([key, value]) => <Card key={key} className="p-3"><p className="text-xs text-muted-foreground">{key}</p><p className="break-words font-semibold">{displayValue(value)}</p></Card>)}</div> : null}
+    {sections.map((section, index) => <Card key={String(section.id ?? index)} className="space-y-2 p-3"><h5 className="font-medium">{String(section.title ?? section.name ?? t('skillEval.reportSection'))}</h5><ReportValue value={section.content ?? section.items ?? section} /></Card>)}
+    {agents.length ? <div className="space-y-2">{agents.map((agent, index) => <Card key={String(agent.id ?? agent.agentId ?? index)} className="space-y-2 p-3"><div className="flex flex-wrap justify-between gap-2"><strong className="text-sm">{String(agent.name ?? agent.agentId ?? `Agent ${index + 1}`)}</strong><span className="text-xs text-muted-foreground">{[agent.runtimeId, agent.model, agent.status, agent.score !== undefined ? `${t('skillEval.score')}: ${String(agent.score)}` : null].filter(Boolean).join(' · ')}</span></div>{agent.summary !== undefined ? <ReportValue value={agent.summary} /> : null}{agent.evidence !== undefined ? <details><summary className="cursor-pointer text-xs">{t('skillEval.evidence')}</summary><ReportValue value={agent.evidence} /></details> : null}{agent.output !== undefined ? <details><summary className="cursor-pointer text-xs">{t('skillEval.output')}</summary><ReportValue value={agent.output} /></details> : null}</Card>)}</div> : null}
+    {cases.length ? <div className="space-y-2">{cases.map((item, index) => <details key={String(item.id ?? item.caseId ?? index)} className="rounded-md border p-3"><summary className="cursor-pointer text-sm font-medium">{String(item.name ?? item.caseId ?? `Case ${index + 1}`)}{item.status ? ` · ${String(item.status)}` : ''}{item.score !== undefined ? ` · ${t('skillEval.score')}: ${String(item.score)}` : ''}</summary><ReportValue value={Object.fromEntries(Object.entries(item).filter(([key]) => !['id', 'name', 'caseId', 'status', 'score'].includes(key)))} /></details>)}</div> : null}
+    {artifacts.length ? <div className="space-y-2">{artifacts.map((item, index) => <Card key={String(item.id ?? index)} className="flex flex-wrap items-center justify-between gap-2 p-3"><span className="text-sm">{String(item.name ?? item.type ?? t('skillEval.artifact'))}</span>{safeHttpUrl(item.url) ? <a className="text-sm underline" href={safeHttpUrl(item.url)!} target="_blank" rel="noreferrer">{t('skillEval.openArtifact')}</a> : null}{typeof item.sha256 === 'string' ? <code className="break-all text-xs text-muted-foreground">SHA-256 {item.sha256}</code> : null}</Card>)}</div> : null}
+    {Object.keys(extra).length ? <details><summary className="cursor-pointer text-sm font-medium">{t('skillEval.additionalData')}</summary><ReportValue value={extra} /></details> : null}
+    {!Object.keys(report).length ? <p className="text-xs text-muted-foreground">{t('skillEval.noRunReport')}</p> : null}
+  </div>
+}
+
+function ReportValue({ value }: { value: unknown }) {
+  return <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-3 text-xs">{displayValue(value)}</pre>
+}
+
+function displayValue(value: unknown): string {
+  return typeof value === 'string' ? value : JSON.stringify(value, null, 2)
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function safeHttpUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  try {
+    const url = new URL(value)
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : null
+  } catch { return null }
+}
 
 const sample = JSON.stringify({ cases: [{ id: 'sample', prompt: 'Summarize the supplied fixture.', acceptance: ['Preserves the facts'], forbidden: ['Invents dates'] }] }, null, 2)
 
@@ -51,6 +115,7 @@ export function SkillEvalPanel({ skillId, versionId, actorId }: { skillId: strin
   const suite = query.data?.suite
   return <div className="space-y-4">
     <p className="text-sm text-muted-foreground">{t('skillEval.notice')}</p>
+    <p className="text-sm text-muted-foreground">{t('skillEval.automationNotice')}</p>
     <Card className="p-4 space-y-3">
       <h3 className="font-semibold">{t('skillEval.definition')}</h3>
       <p className="text-sm text-muted-foreground">{t('skillEval.definitionHint')}</p>
@@ -72,6 +137,15 @@ export function SkillEvalPanel({ skillId, versionId, actorId }: { skillId: strin
       <Button disabled={!report.trim() || mutation.isPending} onClick={() => submit('/reports', report)}>{t('skillEval.submit')}</Button>
     </Card>}
     {(invalid || mutation.isError || copyError) && <p role="alert" className="text-sm text-destructive">{t(invalid ? 'skillEval.invalid' : 'skillEval.error')}</p>}
+    <h3 className="font-semibold">{t('skillEval.automaticRuns')}</h3>
+    {query.data?.runs.length ? query.data.runs.map(run => <Card key={run.eventId} className="p-4 space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="break-all font-medium">{run.evaluationSkill || t('skillEval.awaitingRunner')} {run.evaluationSkillVersion ? `· ${run.evaluationSkillVersion}` : ''}</p><p className="text-xs text-muted-foreground">{run.createdAt} · {run.versionStatus} · SHA-256 {run.manifestSha256}</p></div><span className="rounded-full border px-2.5 py-1 text-xs">{t(`skillEval.runStatus.${run.status}`, { defaultValue: run.status })}</span></div>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 text-sm"><p>{t('skillEval.hook')}: {t(`skillEval.hookStatus.${run.hookStatus}`, { defaultValue: run.hookStatus })}{run.hookAttempts ? ` · ${run.hookAttempts}` : ''}</p><p>{t('skillEval.suiteRef')}: {[run.suiteRef, run.suiteVersion].filter(Boolean).join(' · ') || '—'}</p><p>{t('skillEval.agent')}: {[run.agentId, run.runtimeId, run.model].filter(Boolean).join(' · ') || '—'}</p><p>{t('skillEval.score')}: {run.score ?? '—'}</p></div>
+      {run.summary ? <p className="text-sm">{run.summary}</p> : null}
+      {run.hookLastErrorCode ? <p role="status" className="text-xs text-muted-foreground">{run.hookLastErrorCode}</p> : null}
+      {run.multicaIssueId ? <p className="text-xs">{t('skillEval.multicaIssue')}: <code>{run.multicaIssueId}</code></p> : null}
+      <details><summary className="cursor-pointer text-sm font-medium">{t('skillEval.runReport')}</summary><div className="mt-3"><EvalRunReport report={run.report ?? {}} /></div></details>
+    </Card>) : <p className="text-sm text-muted-foreground">{t('skillEval.noAutomaticRuns')}</p>}
     <h3 className="font-semibold">{t('skillEval.history')}</h3>
     {!!query.data?.reports.length && <Card className="overflow-x-auto p-4">
       <table className="w-full text-left text-sm">

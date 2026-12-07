@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.domain.event.ReviewSubmittedEvent;
 import com.iflytek.skillhub.domain.event.SkillPublishedEvent;
+import com.iflytek.skillhub.domain.event.SkillEvaluationRequestedEvent;
 import com.iflytek.skillhub.domain.namespace.Namespace;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
@@ -1146,6 +1147,14 @@ public class SkillPublishService {
                             forceAutoPublish ? "system" : "user", "auto_publish")));
         }
 
+        if (syncTarget == null && bundleTarget == null) {
+            eventPublisher.publishEvent(new SkillEvaluationRequestedEvent(
+                    java.util.UUID.randomUUID(), skill.getId(), version.getId(), namespace.getId(),
+                    namespace.getSlug(), skill.getSlug(), version.getVersion(), publisherId,
+                    version.getStatus().name(), sha256Text(version.getManifestJson()),
+                    !securityScanService.isEnabled(), currentTime()));
+        }
+
         // 13. Return identifiers for the created version
         return new PublishResult(skill.getId(), skill.getSlug(), version, newSkill);
     }
@@ -1343,6 +1352,16 @@ public class SkillPublishService {
 
     private Instant currentTime() {
         return Instant.now(clock);
+    }
+
+    private String sha256Text(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(digest.digest(
+                    Objects.toString(value, "").getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is unavailable", exception);
+        }
     }
 
     private List<PackageEntry> rebuildEntriesForRerelease(Long skillId, Long versionId, String targetVersion) {

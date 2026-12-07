@@ -164,7 +164,8 @@ class ApiTokenCapabilityCatalogTest {
             "DELETE /api/v1/namespaces/*/members/*", "namespace:manage",
             "PUT /api/v1/namespaces/*/members/*/role", "namespace:manage",
             "GET /api/v1/skill-evals/*/*", "skill:manage",
-            "POST /api/v1/skill-evals/*/*/reports", "skill:manage");
+            "POST /api/v1/skill-evals/*/*/reports", "skill:manage",
+            "PUT /api/v1/skill-evals/*/*/runs/*", "skill:manage");
 
     private Set<String> additions() {
         Set<String> keys = new HashSet<>();

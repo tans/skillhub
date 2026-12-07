@@ -1,8 +1,11 @@
 package com.iflytek.skillhub.service;
 
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
+import com.iflytek.skillhub.config.SkillEvalHookProperties;
 import com.iflytek.skillhub.domain.audit.AuditDetail;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
+import com.iflytek.skillhub.domain.event.SkillEvaluationRequestedEvent;
+import com.iflytek.skillhub.domain.event.SkillEvaluationReadyEvent;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
@@ -18,7 +21,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.time.Instant;
 import org.springframework.stereotype.Service;
+import org.springframework.context.event.EventListener;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -28,14 +33,48 @@ public class SkillEvalAppService {
     private final SkillOwnerAccessPolicy ownerAccess;
     private final SkillEvalRepository evals;
     private final AuditLogService audit;
+    private final SkillEvalHookProperties hookProperties;
 
     public SkillEvalAppService(SkillRepository skills, SkillVersionRepository versions,
-            SkillOwnerAccessPolicy ownerAccess, SkillEvalRepository evals, AuditLogService audit) {
+            SkillOwnerAccessPolicy ownerAccess, SkillEvalRepository evals, AuditLogService audit,
+            SkillEvalHookProperties hookProperties) {
         this.skills = skills;
         this.versions = versions;
         this.ownerAccess = ownerAccess;
         this.evals = evals;
         this.audit = audit;
+        this.hookProperties = hookProperties;
+    }
+
+    @EventListener
+    @Transactional
+    public void onEvaluationRequested(SkillEvaluationRequestedEvent event) {
+        evals.insertRun(event, hookProperties.isEnabled());
+    }
+
+    @EventListener
+    @Transactional
+    public void onEvaluationReady(SkillEvaluationReadyEvent event) {
+        if (event.safe()) evals.markReady(event.versionId());
+        else evals.blockRun(event.versionId(), event.reasonCode());
+    }
+
+    public void updateRun(long skillId, long versionId, UUID eventId, RunUpdate update) {
+        Set<String> statuses = Set.of("PENDING", "RUNNING", "PASSED", "FAILED", "ERROR", "SKIPPED");
+        if (update == null || !statuses.contains(update.status())) throw invalid();
+        String reportJson = "{}";
+        if (update.report() != null) {
+            if (!update.report().isObject() || update.report().toString().length() > 200_000) throw invalid();
+            reportJson = update.report().toString();
+        }
+        var current = evals.findRun(eventId);
+        if (current == null) throw new DomainNotFoundException("error.skill.eval.run.notFound");
+        if (current.skillId() != skillId || current.versionId() != versionId) throw invalid();
+        Instant finishedAt = update.finishedAt();
+        if (finishedAt == null && Set.of("PASSED", "FAILED", "ERROR", "SKIPPED").contains(update.status())) {
+            finishedAt = Instant.now();
+        }
+        if (evals.updateRun(eventId, update, reportJson, finishedAt) != 1) throw invalid();
     }
 
     @Transactional(readOnly = true)
@@ -69,7 +108,7 @@ public class SkillEvalAppService {
 
     private Overview overview(long versionId) {
         Suite suite = evals.latest(versionId);
-        return new Overview(suite, suite == null ? List.of() : evals.reports(suite.id()));
+        return new Overview(suite, suite == null ? List.of() : evals.reports(suite.id()), evals.runs(versionId));
     }
 
     private void authorize(long skillId, long versionId, PlatformPrincipal actor,

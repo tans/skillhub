@@ -8,6 +8,7 @@ import com.iflytek.skillhub.domain.skill.SkillVersion;
 import com.iflytek.skillhub.domain.skill.SkillVersionRepository;
 import com.iflytek.skillhub.domain.skill.SkillVersionStatus;
 import com.iflytek.skillhub.domain.skill.validation.PackageEntry;
+import com.iflytek.skillhub.domain.event.SkillEvaluationReadyEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +45,7 @@ public class SecurityScanService {
     private final boolean enabled;
     private com.iflytek.skillhub.domain.skill.service.SkillDownloadService bundles;
     private TeamAutoPublicationService teamAutoPublication;
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @Autowired(required = false)
     public void setTeamAutoPublication(@Lazy TeamAutoPublicationService service) {
@@ -52,6 +54,11 @@ public class SecurityScanService {
 
     @Autowired
     public void setBundles(com.iflytek.skillhub.domain.skill.service.SkillDownloadService service) { this.bundles = service; }
+
+    @Autowired
+    public void setEventPublisher(org.springframework.context.ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
 
     @Autowired
     public SecurityScanService(SecurityAuditRepository auditRepository,
@@ -216,6 +223,9 @@ public class SecurityScanService {
         if (!currentAttempt) {
             return;
         }
+        if (scannerType == ScannerType.SKILL_SCANNER && eventPublisher != null) {
+            eventPublisher.publishEvent(new SkillEvaluationReadyEvent(versionId, false, "SECURITY_SCAN_FAILED"));
+        }
         skillVersionRepository.findById(versionId)
                 .filter(version -> version.getStatus() == SkillVersionStatus.SCANNING)
                 .ifPresent(version -> {
@@ -278,6 +288,12 @@ public class SecurityScanService {
         }
         if (completedCurrentRound && teamAutoPublication != null) {
             teamAutoPublication.onCurrentScanCompleted(versionId, taskId, response.verdict());
+        }
+        if (currentAttempt && scannerType == ScannerType.SKILL_SCANNER
+                && eventPublisher != null && response.verdict() == SecurityVerdict.SAFE) {
+            eventPublisher.publishEvent(new SkillEvaluationReadyEvent(versionId, true, null));
+        } else if (currentAttempt && scannerType == ScannerType.SKILL_SCANNER && eventPublisher != null) {
+            eventPublisher.publishEvent(new SkillEvaluationReadyEvent(versionId, false, "SECURITY_SCAN_UNSAFE"));
         }
     }
 
