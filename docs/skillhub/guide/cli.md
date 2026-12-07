@@ -29,7 +29,7 @@ skicli 是 SkillHub 的第一方命令行工具，用于搜索、安装、管理
 
 `--json` 用于机器读取，不要在自动化中假设会出现交互提示。捕获退出码和输出；遇到结构化服务端错误保留公开消息与 requestId。Suite 检查的 `ok: false` 可以只是发现变化，需继续读取结果字段。`--check` 是相应升级/同步操作的预览能力，不是所有命令的通用参数。
 
-遇到同名目录冲突时先检查来源：`--force` 只对允许覆盖的受管理目标有效，不会接管未知目录或其他来源。恢复记录前保留本地文件与 metadata；不要删除整个 `~/.skillcli`，其中还存有其他实例凭证和安装记录。
+遇到同名目录冲突时先检查来源：`--force` 只对允许覆盖的受管理目标有效，不会接管未知目录或其他来源。恢复记录前保留本地文件与 metadata；不要删除整个 `~/.skicli`，其中还存有其他实例凭证和安装记录。
 
 ## 安装
 
@@ -69,7 +69,7 @@ skicli publish ./my-skill --namespace myspace
 
 1. `--registry <url>` 命令行参数
 2. `SKICLI_REGISTRY` 环境变量
-3. 用户配置文件 `~/.skillcli/config.json` 中的 `registry` 字段
+3. 用户配置文件 `~/.skicli/config.json` 中的 `registry` 字段
 4. 默认值 `https://skillhub.minapp.xin`
 
 ```bash
@@ -98,7 +98,7 @@ Token 按以下优先级解析：
 
 1. `--token <token>` 命令行参数
 2. `SKICLI_TOKEN` 环境变量
-3. `~/.skillcli/credentials.json` 中存储的 token（按 registry 区分）
+3. `~/.skicli/credentials.json` 中存储的 token（按 registry 区分）
 
 ### 登录
 
@@ -112,7 +112,7 @@ skicli login --token sk_xxx
 skicli login --token sk_xxx --registry https://skillhub.example.com
 ```
 
-`login` 会验证 token 有效性，然后将 token 存储到 `~/.skillcli/credentials.json`，同时将 registry 写入 `~/.skillcli/config.json`。
+`login` 会验证 token 有效性，然后将 token 存储到 `~/.skicli/credentials.json`，同时将 registry 写入 `~/.skicli/config.json`。
 
 API Token 请求被拒绝时，CLI 会显示服务端返回的具体原因和 `Request ID`。排查问题时可使用该 ID 对照服务端日志；非 API Token 的授权失败仍只显示通用信息。
 
@@ -454,7 +454,7 @@ skicli update
 ## 本地文件结构
 
 ```
-~/.skillcli/
+~/.skicli/
 ├── config.json           # 用户配置（registry、defaultAgent 等）
 ├── credentials.json      # API tokens（按 registry 存储，权限 0600）
 └── inventory.json        # 已安装技能清单
@@ -560,7 +560,7 @@ skicli login [--no-open] [--token <token>] [--registry <url>] [--json]
 
 保存 token 和 registry 配置。
 
-CLI 以非破坏方式更新 `~/.skillcli/credentials.json` 和 `~/.skillcli/config.json`：只修改
+CLI 以非破坏方式更新 `~/.skicli/credentials.json` 和 `~/.skicli/config.json`：只修改
 自己使用的 `tokens` 和 `registry` 字段，保留其他兼容工具写入的未知字段。
 
 ### logout
@@ -690,7 +690,7 @@ skicli update [--check] [--json]
 
 ## 安全说明
 
-- Token 只存储在用户目录 `~/.skillcli/credentials.json`
+- Token 只存储在用户目录 `~/.skicli/credentials.json`
 - 在 Linux/macOS 上，凭据文件权限自动设置为 `0600`
 - 不会将 token 写入任何项目本地文件
 - 远程删除操作需要显式确认或 `--hard` 参数
@@ -812,3 +812,6 @@ skicli repository upgrade 123456 --agent codex --registry https://skillhub.examp
 本地修改、共享/Suite 归属、禁用状态、来源冲突仍按现有保护规则处理。受保护项保留，其他安全项可以独立升级；有保护项或失败时整体非零退出并逐项解释。意外失败时保留已完成项并停止后续升级，不宣称整仓文件系统事务。批量操作不提供 `--force`，仍遵循现有下载限额。
 
 网页只提供命令，不知道你的本地安装情况，也不会显示推测的“落后 N 项”。
+
+
+> 目录改名：0.2.0 将用户状态目录改为 `~/.skicli/`，此前版本使用 `~/.skillcli/`。技能安装元数据仍为 `.skillcli/metadata.json`。旧数据不自动迁移；请保留备份、先完成旧版未结束操作，再使用新版登录。旧技能目录不得强制接管。

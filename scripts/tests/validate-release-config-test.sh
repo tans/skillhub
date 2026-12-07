@@ -87,6 +87,94 @@ write_env "$partial_s3_secret_env" "release-download-secret-32-bytes-minimum"
 printf '%s\n' 'SKILLHUB_STORAGE_S3_ACCESS_KEY=' >>"$partial_s3_secret_env"
 expect_fail "$partial_s3_secret_env" "SKILLHUB_STORAGE_S3_ACCESS_KEY is required"
 
+# Use only a synthetic env file and verify the actual rendered Server environment.
+directory_env="$tmp/directory.env"
+write_env "$directory_env" "release-download-secret-32-bytes-minimum"
+for mode in default users-only groups-enabled; do
+  case "$mode" in
+    default) ;;
+    users-only)
+      printf '%s\n' \
+        'SKILLHUB_IDENTITY_DIRECTORY_ENABLED=true' \
+        'SKILLHUB_IDENTITY_DIRECTORY_ORGANIZATION_ALLOWLIST=p2-test-a,p2-test-b' >>"$directory_env"
+      ;;
+    groups-enabled)
+      printf '%s\n' \
+        'SKILLHUB_IDENTITY_DIRECTORY_GROUPS_ENABLED=true' \
+        'SKILLHUB_IDENTITY_DIRECTORY_MAX_GROUP_MEMBERS=27' >>"$directory_env"
+      ;;
+  esac
+  docker compose --env-file "$directory_env" -f "$REPO_ROOT/compose.release.yml" config --format json \
+    >"$tmp/compose-directory.json"
+  python3 - "$tmp/compose-directory.json" "$mode" <<'CHECK'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as config:
+    server = json.load(config)["services"]["server"]["environment"]
+mode = sys.argv[2]
+prefix = "SKILLHUB_IDENTITY_DIRECTORY_"
+assert server[prefix + "ENABLED"] == ("false" if mode == "default" else "true")
+assert server[prefix + "GROUPS_ENABLED"] == ("true" if mode == "groups-enabled" else "false")
+assert server[prefix + "ORGANIZATION_ALLOWLIST"] == ("" if mode == "default" else "p2-test-a,p2-test-b")
+assert server[prefix + "MAX_GROUP_MEMBERS"] == ("27" if mode == "groups-enabled" else "1000")
+CHECK
+done
+
+invalid_groups_env="$tmp/invalid-groups.env"
+write_env "$invalid_groups_env" "release-download-secret-32-bytes-minimum"
+printf '%s\n' "SKILLHUB_IDENTITY_DIRECTORY_GROUPS_ENABLED=maybe" >>"$invalid_groups_env"
+expect_fail "$invalid_groups_env" "SKILLHUB_IDENTITY_DIRECTORY_GROUPS_ENABLED must be true or false"
+
+feishu_directory_env="$tmp/feishu-directory.env"
+write_env "$feishu_directory_env" "release-download-secret-32-bytes-minimum"
+feishu_directory_prefix=SKILLHUB_IDENTITY_FEISHU_DIRECTORY_
+for mode in default enabled; do
+  if [[ "$mode" == enabled ]]; then
+    printf '%s\n' "${feishu_directory_prefix}ENABLED=true" >>"$feishu_directory_env"
+    for pair in ORGANIZATION_ID=p2b-organization APP_ID=cli_fixture APP_SECRET=fixture-secret; do
+      expect_fail "$feishu_directory_env" "${feishu_directory_prefix}${pair%%=*}"
+      printf '%s\n' "${feishu_directory_prefix}$pair" >>"$feishu_directory_env"
+    done
+  fi
+  "$SCRIPT" "$feishu_directory_env" >/dev/null
+  docker compose --env-file "$feishu_directory_env" -f "$REPO_ROOT/compose.release.yml" config --format json \
+    >"$tmp/compose-feishu-directory.json"
+  python3 - "$tmp/compose-feishu-directory.json" "$mode" <<'CHECK'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as config:
+    server = json.load(config)["services"]["server"]["environment"]
+enabled = sys.argv[2] == "enabled"
+prefix = "SKILLHUB_IDENTITY_FEISHU_DIRECTORY_"
+assert server[prefix + "ENABLED"] == ("true" if enabled else "false")
+assert server[prefix + "ORGANIZATION_ID"] == ("p2b-organization" if enabled else "")
+assert server[prefix + "APP_ID"] == ("cli_fixture" if enabled else "")
+assert server[prefix + "APP_SECRET"] == ("fixture-secret" if enabled else "")
+CHECK
+done
+
+# Keep existing installs on the default and forward overrides from .env.release.
+overview_env="$tmp/overview.env"
+write_env "$overview_env" "release-download-secret-32-bytes-minimum"
+for overview_limit in 20000 1280; do
+  if [[ "$overview_limit" != 20000 ]]; then
+    printf 'SKILLHUB_PUBLISH_OVERVIEW_MAX_LENGTH=%s\n' "$overview_limit" >>"$overview_env"
+  fi
+  env -u SKILLHUB_PUBLISH_OVERVIEW_MAX_LENGTH \
+    docker compose --env-file "$overview_env" -f "$REPO_ROOT/compose.release.yml" config --format json \
+    >"$tmp/compose-overview.json"
+  python3 - "$tmp/compose-overview.json" "$overview_limit" <<'CHECK'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as config:
+    server = json.load(config)["services"]["server"]["environment"]
+assert server.get("SKILLHUB_PUBLISH_OVERVIEW_MAX_LENGTH") == sys.argv[2], server.get("SKILLHUB_PUBLISH_OVERVIEW_MAX_LENGTH")
+CHECK
+done
+
 compose_default_redirect="$tmp/compose-default-redirect.txt"
 SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET=release-download-secret-32-bytes-minimum \
 SKILLHUB_PUBLIC_BASE_URL=https://skillhub.example.com \
@@ -94,6 +182,23 @@ SKILLHUB_PUBLIC_BASE_URL=https://skillhub.example.com \
   | grep -A1 'OAUTH2_FEISHU_REDIRECT_URI:' >"$compose_default_redirect"
 grep -Fq 'https://skillhub.example.com/login/oauth2/code/feishu' "$compose_default_redirect" \
   || fail "compose must derive the default Feishu redirect URI from SKILLHUB_PUBLIC_BASE_URL"
+
+# The Debian nginx runtime provides curl but not wget. Keep the release Compose
+# probe aligned with the tool available in the release web image.
+compose_healthchecks="$tmp/compose-healthchecks.json"
+SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET=release-download-secret-32-bytes-minimum \
+  docker compose -f "$REPO_ROOT/compose.release.yml" config --format json \
+  >"$compose_healthchecks"
+python3 - "$compose_healthchecks" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as source:
+    healthcheck = json.load(source)["services"]["web"]["healthcheck"]["test"]
+
+expected = ["CMD", "curl", "-fsS", "http://127.0.0.1/nginx-health"]
+assert healthcheck == expected, healthcheck
+PY
 
 # Preserve empty device overrides so the backend derives /device from the public
 # URL, including a deployment sub-path, rather than forcing a root-level route.

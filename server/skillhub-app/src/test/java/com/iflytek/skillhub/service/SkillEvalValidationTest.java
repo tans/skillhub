@@ -48,6 +48,8 @@ class SkillEvalValidationTest {
         PlatformPrincipal other = new PlatformPrincipal("other", "Other", null, null, "local", Set.of());
         assertThrows(DomainForbiddenException.class, () -> service.get(1, 2, other, Map.of()));
         PlatformPrincipal owner = new PlatformPrincipal("owner", "Owner", null, null, "local", Set.of());
+        assertThrows(DomainForbiddenException.class, () -> service.get(1, 2, owner, Map.of()));
+        when(policy.isResponsible(skill, "owner")).thenReturn(true);
         when(versions.findById(2L)).thenReturn(Optional.of(new SkillVersion(3L, "1.0.0", "owner")));
         assertThrows(DomainNotFoundException.class, () -> service.get(1, 2, owner, Map.of()));
         verifyNoInteractions(repository);
@@ -61,6 +63,7 @@ class SkillEvalValidationTest {
         SkillEvalAppService service = new SkillEvalAppService(skills, versions, policy, repository, mock(AuditLogService.class));
         Skill skill = new Skill(10L, "demo", "owner", SkillVisibility.PRIVATE);
         when(skills.findById(1L)).thenReturn(Optional.of(skill));
+        when(policy.isResponsible(skill, "owner")).thenReturn(true);
         when(versions.findById(2L)).thenReturn(Optional.of(new SkillVersion(1L, "1.0.0", "owner")));
         PlatformPrincipal token = new PlatformPrincipal("owner", "Owner", null, null, "api_token", Set.of(), Set.of("skill:manage"));
         PlatformPrincipal other = new PlatformPrincipal("other", "Other", null, null, "api_token", Set.of("SUPER_ADMIN"), Set.of("skill:manage"));

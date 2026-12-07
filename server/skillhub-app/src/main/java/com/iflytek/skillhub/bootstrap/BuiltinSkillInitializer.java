@@ -298,7 +298,7 @@ public class BuiltinSkillInitializer {
     }
 
     private Optional<SyncOutcome> shouldSkipBeforeDownload(Long namespaceId, ManifestItem item) {
-        String deletedSkillDetails = "\"namespaceId\":" + namespaceId + ",\"slug\":\"" + item.slug() + "\"";
+        String deletedSkillDetails = "{\"namespaceId\":" + namespaceId + ",\"slug\":\"" + item.slug() + "\"}";
         if (auditLogRepository.existsByActionAndTargetTypeAndDetailJsonContaining(
                 "DELETE_SKILL_HARD", "SKILL", deletedSkillDetails)) {
             log.info("Skipping built-in skill slug={} because it was previously deleted from namespace {}",

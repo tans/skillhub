@@ -53,6 +53,73 @@ describe('router', () => {
     expect(childPaths).toContain('/device')
   })
 
+  it('only accepts the generic unavailable error on the login route', () => {
+    const children = (router.routeTree.children ?? []) as Array<{
+      fullPath?: string
+      options?: { validateSearch?: (search: Record<string, unknown>) => { enterpriseError?: string } }
+    }>
+    const validate = children.find((route) => route.fullPath === '/login')?.options?.validateSearch
+    expect(validate).toBeDefined()
+    expect(validate?.({ enterpriseError: 'unavailable' }).enterpriseError).toBe('unavailable')
+    expect(validate?.({ enterpriseError: 'private details' }).enterpriseError).toBeUndefined()
+  })
+
+  it('only accepts a valid opaque attempt selector on the organization confirmation route', () => {
+    const route = router.routesById['/login/organization-confirmation']
+    const validate = route.options.validateSearch
+    if (typeof validate !== 'function') throw new Error('Expected a search validator')
+    const opaqueSuffix = '0'.repeat(43)
+    const loginAttempt = `a${opaqueSuffix}`
+    const linkAttempt = `b${opaqueSuffix}`
+
+    expect(validate({ attempt: loginAttempt, accountName: 'forged' })).toEqual({ attempt: loginAttempt })
+    expect(validate({ attempt: linkAttempt, linking: false })).toEqual({ attempt: linkAttempt })
+    expect(validate({ attempt: `c${opaqueSuffix}` })).toEqual({ attempt: undefined })
+    expect(validate({ attempt: linkAttempt + '0' })).toEqual({ attempt: undefined })
+    expect(validate({ attempt: linkAttempt + '\n' })).toEqual({ attempt: undefined })
+    expect(validate({ attempt: '../other' })).toEqual({ attempt: undefined })
+    expect(validate({ attempt: [loginAttempt, linkAttempt] })).toEqual({ attempt: undefined })
+  })
+
+  it('only accepts known OIDC link result notices on My organizations', () => {
+    const validate = router.routesById['/dashboard/organizations'].options.validateSearch
+    if (typeof validate !== 'function') throw new Error('Expected a search validator')
+
+    expect(validate({ oidcLink: 'linked' })).toEqual({ oidcLink: 'linked' })
+    expect(validate({ oidcLink: 'restart' })).toEqual({ oidcLink: 'restart' })
+    expect(validate({ oidcLink: 'unavailable' })).toEqual({ oidcLink: 'unavailable' })
+    expect(validate({ oidcLink: ['linked'], error: 'internal details' })).toEqual({ oidcLink: undefined })
+  })
+
+  it.each([
+    { section: 'login', view: 'login' },
+    { section: 'directory', view: 'directory' },
+    { section: 'runs', view: 'feishu-history' },
+  ])('preserves legacy organization links to $section', ({ section, view }) => {
+    const validateSearch = router.routesById['/dashboard/organizations/$organizationId'].options.validateSearch
+    if (typeof validateSearch !== 'function') throw new Error('Organization route search validator is missing')
+    expect(validateSearch({ section })).toEqual({ section: 'identity', view })
+  })
+
+  it.each(['first-login', 'entitlements'])('preserves a structured %s focus target on the identity section', (view) => {
+    const validateSearch = router.routesById['/dashboard/organizations/$organizationId'].options.validateSearch
+    if (typeof validateSearch !== 'function') throw new Error('Organization route search validator is missing')
+    expect(validateSearch({ section: 'identity', view })).toEqual({ section: 'identity', view })
+    expect(validateSearch({ section: 'members', view })).toEqual({ section: 'members' })
+  })
+
+  it('keeps employee and mapping targets scoped to their intended section', () => {
+    const validateSearch = router.routesById['/dashboard/organizations/$organizationId'].options.validateSearch
+    if (typeof validateSearch !== 'function') throw new Error('Organization route search validator is missing')
+    const employee = { membershipId: 'member-a', fromMembers: true, memberPage: 2, fromList: true, q: 'Alice', page: 3 }
+    expect(validateSearch({ section: 'employees', ...employee })).toEqual({ section: 'employees', ...employee })
+    expect(validateSearch({ section: 'identity', view: 'entitlements', mappingId: 'map-a', runId: 'run-a', ...employee }))
+      .toEqual({ section: 'identity', view: 'entitlements', mappingId: 'map-a', runId: 'run-a', ...employee })
+    expect(validateSearch({ section: 'identity', view: 'first-login', ...employee })).toEqual({ section: 'identity', view: 'first-login' })
+    expect(validateSearch({ section: 'employees', membershipId: '../elsewhere', mappingId: 'map-a', runId: 'run-a', page: -1 }))
+      .toEqual({ section: 'employees' })
+  })
+
   it('returns unauthenticated invitation visitors to /join even with a query and deployment base path', async () => {
     const children = (router.routeTree.children ?? []) as Array<{
       fullPath?: string
