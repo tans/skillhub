@@ -56,6 +56,9 @@ export function SkillEvalPanel({ skillId, versionId, actorId }: { skillId: strin
       <p className="text-sm text-muted-foreground">{t('skillEval.definitionHint')}</p>
       {suite ? <div className="space-y-2">
         <p className="break-all text-xs">{t('skillEval.current')}: {suite.id}</p>
+        <p className="text-xs">Skill ID: {skillId} · Version ID: {versionId}</p>
+        <code className="block break-all text-xs">skicli eval pull --skill-id {skillId} --version-id {versionId} --out suite.json</code>
+        <code className="block break-all text-xs">skicli eval upload --skill-id {skillId} --version-id {versionId} --report report.json</code>
         <p className="text-sm">{suite.definition.cases.length} {t('skillEval.cases')}</p>
         <Button variant="outline" size="sm" onClick={() => { setCopyError(false); void copyToClipboard(JSON.stringify(suite, null, 2)).catch(() => setCopyError(true)) }}>{t('skillEval.export')}</Button>
       </div> : <p>{t('skillEval.empty')}</p>}
@@ -70,6 +73,19 @@ export function SkillEvalPanel({ skillId, versionId, actorId }: { skillId: strin
     </Card>}
     {(invalid || mutation.isError || copyError) && <p role="alert" className="text-sm text-destructive">{t(invalid ? 'skillEval.invalid' : 'skillEval.error')}</p>}
     <h3 className="font-semibold">{t('skillEval.history')}</h3>
+    {!!query.data?.reports.length && <Card className="overflow-x-auto p-4">
+      <table className="w-full text-left text-sm">
+        <thead><tr><th>Agent / Model / Engine</th><th>{t('skillEval.baseline')}</th><th>{t('skillEval.withSkill')}</th><th>{t('skillEval.lift')}</th><th>N × 2</th><th>Date</th></tr></thead>
+        <tbody>{query.data.reports.map(item => {
+          const score = summarizeEval(item.cases)
+          return <tr key={item.id} className="border-t">
+            <td className="py-2 break-all">{item.agent} / {item.model} / {item.engine}</td>
+            <td>{score.baseline.toFixed(1)}%</td><td>{score.skill.toFixed(1)}%</td>
+            <td>{score.lift.toFixed(1)} pp</td><td>{score.total}</td><td>{item.createdAt}</td>
+          </tr>
+        })}</tbody>
+      </table>
+    </Card>}
     {query.data?.reports.map(item => {
       const scores = summarizeEval(item.cases)
       return <Card key={item.id} className="p-4 space-y-2">
