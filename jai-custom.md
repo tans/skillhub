@@ -1,0 +1,37 @@
+# Jai SkillHub 二次开发清单
+
+这份清单记录 `tans/skillhub` 相对官方 `iflytek/skillhub` 需要维护的功能、行为和产品路线。首次盘点于 2026-12-07，基于[下游源码 `9026d5cb`](https://github.com/tans/skillhub/tree/9026d5cbebf588ae70411213259f033b39b492e4)、[官方源码 `96e491b`](https://github.com/iflytek/skillhub/tree/96e491b2748e4d8556a8b6306f48b4a777cad985)和[同步 PR #5 的差异](https://github.com/tans/skillhub/compare/iflytek:main...tans:integration/upstream-sync-20261205)。清单中的实现状态以源码为准，发布和生产验收以各自的记录为准。
+
+## 官方尚无同等实现，独立维护
+
+| 功能 | 当前实现和需要保留的行为 | 同步时怎么核对 |
+| --- | --- | --- |
+| 私有 Skill Eval 工作区 | 维护者按技能版本维护评测用例，在本地完成有技能和无技能的配对评测，再导入汇总并查看通过率差。评测定义有独立修订，结果受维护权限保护。详见 [Eval V1](docs/skicli-eval-v1.md)和 [PR #3](https://github.com/tans/skillhub/pull/3)。 | 保留版本隔离、维护者读写权限和既有评测数据。官方内置技能的评测数据与此工作区用途不同。若官方引入同类工作区，核对权限、报告协议和数据迁移后重估。 |
+
+## 官方已有相关能力，每次同步重估差异
+
+| 功能 | 官方基础与下游差异 | 当前决策与替换条件 |
+| --- | --- | --- |
+| 用户与空间管理后台 | 复用官方管理接口和角色模型。下游提供 `/admin` 统一入口，整合用户管理、空间创建和成员管理，用户管理员和超级管理员按原有权限访问。详见[管理后台说明](deploy/minapp/ADMIN.md)和[实现提交](https://github.com/tans/skillhub/commit/f24ba6cc)。 | 保留入口和现有管理操作。官方后台具备同等入口、操作和权限边界时，优先回归官方页面。 |
+| 市场按已加入空间筛选 | 官方搜索支持命名空间参数，下游给登录用户增加「已加入空间」下拉，所选空间仍走现有搜索参数。详见[实现提交](https://github.com/tans/skillhub/commit/de27ff50)。 | 保留。官方筛选能覆盖成员空间及清空筛选的行为时，复用官方控件。 |
+| 已永久删除的内置技能不再导入 | 官方支持内置技能初始化及永久删除。下游初始化用 PostgreSQL JSONB 包含查询精确匹配永久删除审计记录中的空间 ID 和 slug，跳过曾删除的内置技能。详见[原实现提交](https://github.com/tans/skillhub/commit/cd96d8f5)。 | 保留。若官方提供等效的持久标记或跳过机制，先核对已删除技能的历史兼容，再删除下游判断。 |
+
+## 明确分岔的产品与部署路线
+
+| 路线 | 下游约定 | 同步时怎么核对 |
+| --- | --- | --- |
+| `skicli` 是默认客户端 | 官方使用仓库内的 `skillhub` CLI。Jai 默认安装独立维护的 [`tans/skicli`](https://github.com/tans/skicli)，面向 `skillhub.minapp.xin`，保留 `SKICLI_*` 环境变量。已发布的 `skicli@0.2.0` 使用 `~/.skicli/` 保存用户状态，技能目录仍使用 `.skillcli/metadata.json`。官网安装入口、技能及套件命令和引导文档应一致。详见[下游交付说明](docs/skicli-downstream-rollout.md)和 [PR #1](https://github.com/tans/skillhub/pull/1)。 | 保留默认客户端和现有 REST、包格式及 ClawHub 兼容。官方 CLI 改进按需移植到独立客户端，核对实际发布版本后再更新下游命令和帮助包。 |
+| Minapp 独立部署 | `deploy/minapp` 维护站点专用 Compose 覆盖、备份与回退、Web 镜像覆盖，以及与旧后端搭配时的站点展示配置。详见[部署手册](deploy/minapp/README.md)和[管理后台发布说明](deploy/minapp/ADMIN.md)。 | 保留站点部署约定。旧后端兼容开关随实际部署版本重估，确认接口可用后可移除。源码同步、镜像发布和数据库升级分别核验。 |
+
+## 待合并的同步处理与研究
+
+- **Flyway 版本冲突（PR #5 待合并）。** 下游 Eval 的 `V130__skill_eval.sql` 保持原字节，PR 将官方 SCIM 的 `V130` 调整为 `130.1`。同步前核对已有 Flyway 历史并用生产备份在 staging 做恢复和升级演练。已应用官方 SCIM `V130` 的库需要单独评估迁移路径。详见 [PR #5 同步说明](https://github.com/tans/skillhub/blob/f27c4be5f5fc537893c041959ddf88b63789c4f8/deploy/minapp/upstream-sync-20261205.md)。
+- **Eval CLI 上传（服务端与客户端均待合并）。** [SkillHub #6](https://github.com/tans/skillhub/pull/6) 提供摘要上传接口和授权，[skicli #6](https://github.com/tans/skicli/pull/6) 提供下载用例与上传结果的命令。按[跨仓库发布检查](docs/skicli-downstream-rollout.md#cross-repository-release-checks)核对版本配对和权限后，再更新对外引导。
+- **Skills over MCP（研究）。** 已有[整合研究](docs/skills-over-mcp.md)，当前盘点未发现下游服务实现。实现后再按届时的官方支持情况登记。
+
+## 每次与官方同步时的维护流程
+
+1. 记录准备同步的官方提交 SHA，对照上次盘点基线复查整份清单。结合官方源码、发布说明和实际行为核对是否新增了同等能力，同时检查下游新增的差异有没有漏记。
+2. 对有重叠的条目比较用户可见行为、权限、数据、API 和客户端兼容性。选择**回归官方**、**保留下游**或**采用官方实现并保留必要扩展**，在条目中更新决定、理由和验证依据。若改变已经明确分岔的产品路线，记录决定并联动更新相关契约与文档。
+3. 合并前在候选源码中逐项确认需保留的能力。用适用的检查覆盖入口、权限、迁移或客户端行为，并记录待验证项。由官方替代的条目在等效行为及数据兼容得到确认后移出活跃清单，替换依据保留在提交或对应 Issue、PR 中。
+4. 在同一次改动中更新本文件的比对基线、条目状态和证据。新建或修改二开时同样更新对应条目，至少注明维护类别、需要保留的行为、源码或决策链接和下次重估条件。
