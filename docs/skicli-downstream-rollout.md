@@ -12,3 +12,9 @@ Before fully enabling persistent helper setup:
 CI should verify frontend copy/link tests, template/builtin equality and package reproducibility. No npm publication or deployment is part of this PR.
 
 The published skicli 0.2.0 moved user state to `~/.skicli/`. Update the per-skill metadata path only after a published release actually changes it.
+
+## Cross-repository release checks
+
+1. Change registry APIs, authorization, and web onboarding in `tans/skillhub`. Change executable commands, flags, and local state in `tans/skicli`. Review upstream `cli/` changes for compatibility and port selected changes to `tans/skicli` explicitly.
+2. Link companion PRs when a change spans both repositories. Record the compatible SkillHub revision and skicli version, then verify the command and permissions against those exact artifacts. For API changes, check the currently published client against the updated server and verify the new client against its intended server before advertising the feature.
+3. Align the website copy commands, public `/registry/skill.md`, built-in guide source, and CLI docs with the package users install and the server they connect to. Check the published npm package for command and path changes. Track the built-in helper ZIP version and checksum separately from the npm version.

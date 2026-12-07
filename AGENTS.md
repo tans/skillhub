@@ -37,6 +37,8 @@ Read [README](./README.md) for setup and [CONTRIBUTING](./CONTRIBUTING.md) for c
   change when a customization is added, changed, or retired. For every upstream
   sync, review all entries against the incoming revision and record the decision
   and verification for each affected behavior before merging.
+- For changes to `skicli` commands, endpoints, local paths, or onboarding, use
+  the [cross-repository release checks](./docs/skicli-downstream-rollout.md#cross-repository-release-checks).
 - Keep each downstream customization in a separate file where practical. If it
   spans multiple files, keep its main implementation separate and limit changes
   to upstream files to the imports, registration, or calls needed to integrate it.
