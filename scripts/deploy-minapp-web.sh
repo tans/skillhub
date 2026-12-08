@@ -87,6 +87,9 @@ for url in https://skillhub.minapp.xin/ https://jie-skills.minapp.xin/; do
   curl --fail --silent --show-error "$url" --output /dev/null
 done
 curl --fail --silent --show-error 'https://skillhub.minapp.xin/api/v1/skills?limit=1' --output /dev/null
+curl --fail --silent --show-error 'https://skillhub.minapp.xin/registry/skill.md' \
+  | cmp - "$repo_root/web/dist/registry/skill.md" \
+  || { echo "Live registry guide does not match the built guide." >&2; exit 1; }
 
 guide_bundle=$(grep -lF 'https://iflytek.github.io/skillhub/guide/cli.html' "$repo_root"/web/dist/assets/router-*.js | head -n 1)
 [[ -n $guide_bundle ]] || { echo "Built homepage does not contain the CLI guide link." >&2; exit 1; }

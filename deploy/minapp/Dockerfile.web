@@ -7,3 +7,4 @@ ARG SOURCE_REVISION
 LABEL org.opencontainers.image.source="https://github.com/tans/skillhub" \
       org.opencontainers.image.revision="${SOURCE_REVISION}"
 COPY web/dist/ /usr/share/nginx/html/
+COPY web/src/docs/skill.md.template /usr/share/nginx/html/registry/skill.md.template
