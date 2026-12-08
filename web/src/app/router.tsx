@@ -102,6 +102,7 @@ const FeaturedPage = createLazyRouteComponent(() => import('@/pages/recommendati
 const RecommendationTopicPage = createLazyRouteComponent(() => import('@/pages/recommendations'), 'RecommendationTopicPage')
 const LandingPage = createLazyRouteComponent(() => import('@/pages/landing'), 'LandingPage')
 const HomePage = createLazyRouteComponent(() => import('@/pages/home'), 'HomePage')
+const PublishGuidePage = createLazyRouteComponent(() => import('@/pages/publish-guide'), 'PublishGuidePage')
 const LoginPage = createLazyRouteComponent(() => import('@/pages/login'), 'LoginPage')
 const OrganizationLoginConfirmationPage = createLazyRouteComponent(() => import('@/pages/organization-login-confirmation'), 'OrganizationLoginConfirmationPage')
 const DeviceAuthPage = createLazyRouteComponent(() => import('@/pages/device'), 'DeviceAuthPage')
@@ -288,6 +289,12 @@ const skillsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'skills',
   component: HomePage,
+})
+
+const publishGuideRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'publish-guide',
+  component: PublishGuidePage,
 })
 
 const loginRoute = createRoute({
@@ -933,6 +940,7 @@ const routeTree = rootRoute.addChildren([
   featuredRoute,
   recommendationTopicRoute,
   landingRoute,
+  publishGuideRoute,
   skillsRoute,
   loginRoute,
   organizationLoginConfirmationRoute,

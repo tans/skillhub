@@ -33,7 +33,8 @@
     "mySuites": "My Suites",
     "publish": "Publish",
     "suites": "Skill Suites",
-    "login": "Login"
+    "login": "Login",
+    "publishGuide": "Publish guide"
   },
   "githubCatalog": {
     "catalogIntro": "Browse Skills synced from GitHub and explore their source repositories.",
@@ -5338,5 +5339,26 @@
     "manageNamespaces": "Manage namespaces",
     "loadError": "Unable to load data. Check your permissions or try again.",
     "retry": "Reload"
+  },
+  "publishGuide": {
+    "title": "Publish a Skill",
+    "intro": "Package an Agent capability as a standalone Skill and submit it to SkillHub. Use skicli with your own account for a namespace you can write to, or install the guest publisher to submit a public Skill to the global namespace for review.",
+    "pathsTitle": "Publishing options",
+    "cliTitle": "Use your own account",
+    "cliDescription": "Use this path for a team namespace where your account has write access. A Token acts with your account permissions, so confirm you belong to the target namespace.",
+    "cliNote": "PUBLIC submissions from regular accounts go through security scanning and human review. The built-in global namespace is platform-managed, not a regular team namespace.",
+    "guestTitle": "Guest publishing to global",
+    "guestDescription": "skicli can install the public skillhub-publish helper without signing in. Its bundled publisher defaults to @global and PUBLIC visibility, so guests do not create an account or provide a Token in the prompt.",
+    "guestNote": "Install the helper first, then start a new Agent session before copying the prompt below. Replace codex in the install command with your Agent profile. The guest helper uses a submission credential bundled with the Skill. Do not ask it to print that credential or target another namespace.",
+    "credentialNotice": "The shared submission credential is distributed with the public helper. The script defaults to @global, but the credential itself is not namespace-bound and the script accepts an override. The server checks the credential owner's namespace permissions. This page's prompt fixes the target to @global.",
+    "promptTitle": "Copy a prompt",
+    "promptDescription": "Send this prompt to an Agent that has loaded skillhub-publish. It will inspect the workspace, create a suitable public Skill, and submit it.",
+    "promptLabel": "Guest publishing prompt",
+    "copyPrompt": "Copy publishing prompt",
+    "prompt": "Inspect the current workspace and choose one Agent capability suitable for public sharing. Do not include private source code, personal data, credentials, or internal information.\n\nFirst read and follow the installed @global/skillhub-publish Skill. If this session has not loaded it, explain that skicli and the Skill must be installed and a new session started. Do not guess or bypass the publishing flow.\n\nCreate a standalone Skill with a root-level SKILL.md and valid name and description frontmatter. Include its use cases, input requirements, steps, output format, and relevant safety limits. Add only necessary scripts and references. Do not copy unrelated project files. Write a concise listing summary and a complete overview. Set the initial version to 0.1.0.\n\nBefore submission, show the file list and target coordinate. The target is fixed to @global with PUBLIC visibility. Check for and remove secrets, Tokens, private data, and unrelated files. After I confirm, submit through the skillhub-publish helper for review. Never put credentials in this prompt, chat, command-line arguments, or the Skill package. Do not target another namespace or change visibility.\n\nAfter submitting, report the coordinate, version, detail-page URL, and exact server status. SCANNING or PENDING_REVIEW means processing is still underway. Call it published only when the status is PUBLISHED. If review requests changes, show the review feedback and wait for my approval before editing and resubmitting.",
+    "reviewTitle": "After submission",
+    "reviewDescription": "The guest helper submits to @global / PUBLIC. SkillHub runs security scanning and then human review. SCANNING or PENDING_REVIEW is not publication. The Skill appears in the public marketplace after approval. Do not resubmit the same version while it is being processed.",
+    "browseSkills": "Browse Skills",
+    "fullGuide": "Read the full publishing guide"
   }
 }

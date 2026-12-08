@@ -33,7 +33,8 @@
     "mySuites": "我的套件",
     "publish": "发布",
     "suites": "技能套件",
-    "login": "登录"
+    "login": "登录",
+    "publishGuide": "发布指南"
   },
   "githubCatalog": {
     "catalogIntro": "浏览从 GitHub 同步的技能，或按来源仓库查看。",
@@ -5332,5 +5333,26 @@
     "manageNamespaces": "进入空间管理",
     "loadError": "加载失败，请检查权限或稍后重试。",
     "retry": "重新加载"
+  },
+  "publishGuide": {
+    "title": "发布技能",
+    "intro": "把 Agent 技能整理为独立 Skill 包，提交到 SkillHub。可以用 skicli 以自己的账号发布到有权限的空间，也可以安装游客发布助手，将公开技能提交到全局空间审核。",
+    "pathsTitle": "发布方式",
+    "cliTitle": "使用自己的账号",
+    "cliDescription": "适合发布到你有写入权限的团队空间。Token 代表你的账号权限，发布到团队空间前先确认自己是该空间成员。",
+    "cliNote": "普通账号发布 PUBLIC 版本会进入安全扫描和人工审核。global 是平台管理的内置空间，不作为普通账号的团队空间使用。",
+    "guestTitle": "游客发布到全局空间",
+    "guestDescription": "skicli 可匿名安装公开的 skillhub-publish 助手。助手中的发布脚本默认提交到 @global，visibility 为 PUBLIC，不需要游客创建账号或在提示词中提供 Token。",
+    "guestNote": "先安装助手并在 Agent 中开启新会话，再复制下方提示词。安装命令中的 codex 请替换为你当前使用的 Agent profile。游客助手使用随技能包提供的代提交凭证，请勿要求它打印凭证或改投其他空间。",
+    "credentialNotice": "共享提交凭证随公开助手分发。脚本默认发往 @global，但凭证本身不绑定空间且脚本可覆盖目标；服务端仍检查凭证所属账号的空间权限。本页提示词固定使用 @global。",
+    "promptTitle": "复制提示词",
+    "promptDescription": "将这段提示词发给已加载 skillhub-publish 的 Agent。它会先检查工作区，再创建并提交一个适合公开分享的 Skill。",
+    "promptLabel": "游客发布提示词",
+    "copyPrompt": "复制发布提示词",
+    "prompt": "请检查当前工作区，挑选一项适合公开分享、且不包含私有代码、个人资料、凭证或内部信息的 Agent 技能，并把它整理成一个独立的 Skill。\n\n先阅读并遵循已安装的 @global/skillhub-publish 技能。若当前会话没有加载该技能，请说明需要先安装 skicli 和该技能并开启新会话，不要猜测或绕过发布流程。\n\n为 Skill 编写根目录 SKILL.md，包含有效的 name、description frontmatter、清晰的使用场景、输入要求、执行步骤、输出格式和必要的安全限制。只添加任务必需的脚本与 references，不复制无关项目文件。给出简洁的展示简介和完整概述；初始版本使用 0.1.0。\n\n发布前展示将提交的文件清单和目标坐标，目标固定为 @global，PUBLIC。检查并移除密钥、Token、私有数据和无关文件，确认后使用 skillhub-publish 助手提交审核。不要把任何凭证写进提示词、聊天、命令行参数或 Skill 包，不要覆盖其他空间或改变目标可见性。\n\n提交后报告技能坐标、版本、详情页链接和服务端返回状态。SCANNING 或 PENDING_REVIEW 只表示等待处理；只有状态为 PUBLISHED 才能称为已发布。若审核退回，列出审核意见并等待我确认后再修改重提。",
+    "reviewTitle": "提交后会发生什么",
+    "reviewDescription": "游客助手将版本提交到 @global / PUBLIC。平台先执行安全扫描，再进入人工审核。SCANNING 或 PENDING_REVIEW 表示尚未发布；审核通过后才会出现在公开市场。请勿重复提交同一版本。",
+    "browseSkills": "浏览技能",
+    "fullGuide": "查看完整发布手册"
   }
 }
