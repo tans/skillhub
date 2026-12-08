@@ -1,6 +1,6 @@
 # Jai SkillHub 二次开发清单
 
-这份清单记录 `tans/skillhub` 相对官方 `iflytek/skillhub` 需要维护的功能、行为和产品路线。2026-12-07 的[同步 PR #5](https://github.com/tans/skillhub/pull/5) 已将官方 [`faee21d`](https://github.com/iflytek/skillhub/commit/faee21dc5cd91eafddf2865305362b4dcb6125c6) 合入下游 [`d5a78cbf`](https://github.com/tans/skillhub/commit/d5a78cbfba2a45ccc93d542261a73ad36f73d2b1)。清单中的实现状态以源码为准，发布和生产验收以各自的记录为准。
+这份文件是 `tans/skillhub` 相对官方 `iflytek/skillhub` 的**权威且唯一二次开发清单**。`AGENTS.md` 要求每项 SkillHub 工作先读本清单。不要在其他文档另建平行清单；其他文档应链接到这里。2026-12-07 的[同步 PR #5](https://github.com/tans/skillhub/pull/5) 已将官方 [`faee21d`](https://github.com/iflytek/skillhub/commit/faee21dc5cd91eafddf2865305362b4dcb6125c6) 合入下游 [`d5a78cbf`](https://github.com/tans/skillhub/commit/d5a78cbfba2a45ccc93d542261a73ad36f73d2b1)。清单中的实现状态以源码为准，发布和生产验收以 `deploy/minapp/production.json` 及生产目录 `deployment.json` 为准。
 
 ## 官方尚无同等实现，独立维护
 
@@ -13,7 +13,7 @@
 | 功能 | 官方基础与下游差异 | 当前决策与替换条件 |
 | --- | --- | --- |
 | 用户与空间管理后台 | 复用官方管理接口和角色模型。下游提供 `/admin` 统一入口，整合用户管理、空间创建和成员管理，用户管理员和超级管理员按原有权限访问。详见[管理后台说明](deploy/minapp/ADMIN.md)和[实现提交](https://github.com/tans/skillhub/commit/f24ba6cc)。 | 保留入口和现有管理操作。官方后台具备同等入口、操作和权限边界时，优先回归官方页面。 |
-| 市场按已加入空间筛选 | 官方搜索支持命名空间参数，下游给登录用户增加「已加入空间」下拉，所选空间仍走现有搜索参数。详见[实现提交](https://github.com/tans/skillhub/commit/de27ff50)。 | 保留。官方筛选能覆盖成员空间及清空筛选的行为时，复用官方控件。 |
+| 市场按已加入空间筛选 | 官方搜索支持命名空间参数，下游给登录用户增加「已加入空间」下拉，选项来自 `GET /api/web/me/namespaces`，所选空间仍走现有搜索参数。未登录时不展示此下拉。实现位于 `web/src/pages/search.tsx`、`web/src/features/search/market-search-controls.tsx`，回归用例在 `web/src/pages/search.test.tsx`。详见[实现提交](https://github.com/tans/skillhub/commit/de27ff50)。 | 保留。上游同步和 Web 发布均核对登录状态下的空间选项、筛选、保留其他条件及清除行为。官方筛选能覆盖这些行为时，复用官方控件。 |
 | 已永久删除的内置技能不再导入 | 官方支持内置技能初始化及永久删除。下游初始化用 PostgreSQL JSONB 包含查询精确匹配永久删除审计记录中的空间 ID 和 slug，跳过曾删除的内置技能。详见[原实现提交](https://github.com/tans/skillhub/commit/cd96d8f5)。 | 保留。若官方提供等效的持久标记或跳过机制，先核对已删除技能的历史兼容，再删除下游判断。 |
 
 ## 明确分岔的产品与部署路线
@@ -35,3 +35,4 @@
 2. 对有重叠的条目比较用户可见行为、权限、数据、API 和客户端兼容性。选择**回归官方**、**保留下游**或**采用官方实现并保留必要扩展**，在条目中更新决定、理由和验证依据。若改变已经明确分岔的产品路线，记录决定并联动更新相关契约与文档。
 3. 合并前在候选源码中逐项确认需保留的能力。用适用的检查覆盖入口、权限、迁移或客户端行为，并记录待验证项。由官方替代的条目在等效行为及数据兼容得到确认后移出活跃清单，替换依据保留在提交或对应 Issue、PR 中。
 4. 在同一次改动中更新本文件的比对基线、条目状态和证据。新建或修改二开时同样更新对应条目，至少注明维护类别、需要保留的行为、源码或决策链接和下次重估条件。
+5. 合并后检查最终源码仍实现每项“保留”行为，再构建并核对部署产物；生产部署记录只代表已发布 SHA，不能代替源码清单或合并审查。

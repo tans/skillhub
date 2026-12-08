@@ -32,11 +32,15 @@ Read [README](./README.md) for setup and [CONTRIBUTING](./CONTRIBUTING.md) for c
 
 ## Downstream customizations
 
-- Read [the Jai customization inventory](./jai-custom.md) before changing
-  downstream behavior or integrating upstream. Update the inventory in the same
-  change when a customization is added, changed, or retired. For every upstream
-  sync, review all entries against the incoming revision and record the decision
-  and verification for each affected behavior before merging.
+- `jai-custom.md` is the authoritative and only inventory of Jai downstream
+  customizations. Read it before every SkillHub task, especially before
+  upstream integration, conflict resolution, release or deployment. Do not
+  create a second customization list elsewhere. Update `jai-custom.md` in the
+  same change whenever downstream behavior or its disposition changes.
+- For every upstream sync, review every inventory row against the incoming
+  revision, inspect the final merged source at the listed paths, and record the
+  decision and verification for each affected behavior before merging. A clean
+  upstream checkout must never replace the downstream repository tree.
 - For changes to `skicli` commands, endpoints, local paths, or onboarding, use
   the [cross-repository release checks](./docs/skicli-downstream-rollout.md#cross-repository-release-checks).
 - Keep each downstream customization in a separate file where practical. If it

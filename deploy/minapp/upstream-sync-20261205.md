@@ -8,4 +8,4 @@ An environment that ran the intermediate downstream `V130__skill_eval.sql` has a
 
 Continue to verify the restored database and application in staging with an approved production backup before upgrading production. The native skicli documentation retains downstream command contracts. Port and verify official CLI fixes in tans/skicli before changing those docs.
 
-Downstream Web features must also be checked after every upstream merge. The marketplace namespace filter from `de27ff50` is retained in `web/src/pages/search.tsx` and `web/src/features/search/market-search-controls.tsx`; it is included in the merged tree. See [downstream customization register](../../docs/downstream-customizations.md) for its behavior and deployment safeguards.
+Downstream Web features must also be checked after every upstream merge. The marketplace namespace filter from `de27ff50` is retained in `web/src/pages/search.tsx` and `web/src/features/search/market-search-controls.tsx`; it is included in the merged tree. The authoritative customization inventory and sync procedure are in [`jai-custom.md`](../../jai-custom.md).

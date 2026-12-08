@@ -37,7 +37,7 @@ print(json.loads(Path(sys.argv[1]).read_text())["web"]["source_revision"])
 PY
 )
 if git merge-base --is-ancestor "$deployed_sha" "$release_sha" \
-  && git diff --quiet "$deployed_sha" "$release_sha" -- . ':(exclude)deploy/minapp/production.json' \
+  && git diff --quiet "$deployed_sha" "$release_sha" -- web/ deploy/minapp/Dockerfile.web \
   && docker inspect skillhub-web-1 --format '{{.Config.Image}} {{.State.Health.Status}}' 2>/dev/null \
     | grep -Fxq 'skillhub-minapp-web:production healthy'; then
   echo "No Web source changes since deployed revision $deployed_sha."
