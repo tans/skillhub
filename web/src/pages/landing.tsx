@@ -393,6 +393,9 @@ function LandingIntroduction() {
               >
                 {text('hero', 'secondaryActionLabel')} <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none" />
               </Link>}
+              <a data-analytics-id="navigation.cli.open" href={presentationLinkUrl(settings, 'cliDocumentation')} target="_blank" rel="noreferrer" className="group btn-pill btn-pill-outline inline-flex items-center gap-2">
+                {t('landing.experience.quickStart.cli.docs')} <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none" />
+              </a>
             </div>
 
             {presentationItemVisible(settings, 'hero', 'highlights') && <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
