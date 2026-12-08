@@ -28,6 +28,22 @@ git fetch origin main
 git pull --ff-only origin main
 release_sha=$(git rev-parse HEAD)
 
+deployed_sha=$(python3 - "$repo_root/deploy/minapp/production.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+print(json.loads(Path(sys.argv[1]).read_text())["web"]["source_revision"])
+PY
+)
+if git merge-base --is-ancestor "$deployed_sha" "$release_sha" \
+  && git diff --quiet "$deployed_sha" "$release_sha" -- . ':(exclude)deploy/minapp/production.json' \
+  && docker inspect skillhub-web-1 --format '{{.Config.Image}} {{.State.Health.Status}}' 2>/dev/null \
+    | grep -Fxq 'skillhub-minapp-web:production healthy'; then
+  echo "No Web source changes since deployed revision $deployed_sha."
+  exit 0
+fi
+
 cd "$production_dir"
 [[ -f .env.release && -f compose.web.yml && -f deployment.json ]] || { echo "Production configuration is incomplete." >&2; exit 1; }
 env_backup=$(mktemp)
@@ -74,8 +90,15 @@ curl --fail --silent --show-error 'https://skillhub.minapp.xin/api/v1/skills?lim
 
 guide_bundle=$(grep -lF 'https://iflytek.github.io/skillhub/guide/cli.html' "$repo_root"/web/dist/assets/router-*.js | head -n 1)
 [[ -n $guide_bundle ]] || { echo "Built homepage does not contain the CLI guide link." >&2; exit 1; }
+namespace_bundle=$(grep -lF 'market-namespace' "$repo_root"/web/dist/assets/search-*.js | head -n 1)
+[[ -n $namespace_bundle ]] || { echo "Built market search is missing the joined-namespace filter." >&2; exit 1; }
 guide_asset=${guide_bundle##*/}
-curl --fail --silent --show-error "https://skillhub.minapp.xin/assets/$guide_asset" | grep -F 'https://iflytek.github.io/skillhub/guide/cli.html' >/dev/null
+namespace_asset=${namespace_bundle##*/}
+live_bundle=$(curl --fail --silent --show-error "https://skillhub.minapp.xin/assets/$guide_asset")
+printf '%s' "$live_bundle" | grep -F 'https://iflytek.github.io/skillhub/guide/cli.html' >/dev/null
+curl --fail --silent --show-error "https://skillhub.minapp.xin/assets/$namespace_asset" \
+  | grep -F 'market-namespace' >/dev/null \
+  || { echo "Live market bundle is missing the joined-namespace filter." >&2; exit 1; }
 
 python3 - "$repo_root/deploy/minapp/production.json" "$production_dir/deployment.json" "$release_sha" "$image_tag" "$new_image_id" <<'PY'
 import json
