@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+exec 9>/run/lock/skillhub-web-deploy.lock
+if ! flock -n 9; then
+  echo "Another SkillHub web deployment is active; skipping this run."
+  exit 0
+fi
+
 repo_root=$(git rev-parse --show-toplevel)
 production_dir=${SKILLHUB_MINAPP_DIR:-/data/skillhub}
 image_tag=skillhub-minapp-web:production
