@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+repo_root=$(git rev-parse --show-toplevel)
+production_dir=${SKILLHUB_MINAPP_DIR:-/data/skillhub}
+image_tag=skillhub-minapp-web:production
+compose=(docker compose -p skillhub --env-file .env.release -f compose.release.yml -f compose.host.yml -f compose.web.yml)
+env_backup=
+container_changed=0
+
+restore_on_error() {
+  result=$?
+  if (( result != 0 )) && [[ -n $env_backup ]]; then
+    cp "$env_backup" "$production_dir/.env.release"
+    if (( container_changed )); then
+      "${compose[@]}" up -d --no-deps web || true
+    fi
+  fi
+  return "$result"
+}
+trap restore_on_error EXIT
+
+cd "$repo_root"
+[[ $(git branch --show-current) == main ]] || { echo "Deploy from main only." >&2; exit 1; }
+[[ -z $(git status --porcelain) ]] || { echo "Commit or remove source changes before deployment." >&2; exit 1; }
+
+git fetch origin main
+git pull --ff-only origin main
+release_sha=$(git rev-parse HEAD)
+
+cd "$production_dir"
+[[ -f .env.release && -f compose.web.yml && -f deployment.json ]] || { echo "Production configuration is incomplete." >&2; exit 1; }
+env_backup=$(mktemp)
+cp .env.release "$env_backup"
+
+npx --yes pnpm@10.33.0 --dir "$repo_root/web" install --frozen-lockfile
+VITE_SITE_PRESENTATION_ENABLED=false npx --yes pnpm@10.33.0 --dir "$repo_root/web" build
+
+docker build -f "$repo_root/deploy/minapp/Dockerfile.web" \
+  --build-arg "SOURCE_REVISION=$release_sha" \
+  -t "$image_tag" "$repo_root"
+new_image_id=$(docker image inspect "$image_tag" --format '{{.Id}}')
+
+python3 - "$production_dir/.env.release" "$image_tag" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+lines = path.read_text().splitlines()
+key = "SKILLHUB_MINAPP_WEB_IMAGE="
+matches = [index for index, line in enumerate(lines) if line.startswith(key)]
+if len(matches) != 1:
+    raise SystemExit("Expected one SKILLHUB_MINAPP_WEB_IMAGE setting")
+lines[matches[0]] = key + sys.argv[2]
+path.write_text("\n".join(lines) + "\n")
+PY
+
+"${compose[@]}" config --quiet
+"${compose[@]}" up -d --no-deps web
+container_changed=1
+
+for attempt in $(seq 1 60); do
+  health=$(docker inspect skillhub-web-1 --format '{{.State.Health.Status}}' 2>/dev/null || true)
+  [[ $health == healthy ]] && break
+  [[ $health == unhealthy ]] && { docker logs --tail=80 skillhub-web-1 >&2; exit 1; }
+  sleep 2
+done
+[[ ${health:-} == healthy ]] || { docker logs --tail=80 skillhub-web-1 >&2; exit 1; }
+
+for url in https://skillhub.minapp.xin/ https://jie-skills.minapp.xin/; do
+  curl --fail --silent --show-error "$url" --output /dev/null
+done
+curl --fail --silent --show-error 'https://skillhub.minapp.xin/api/v1/skills?limit=1' --output /dev/null
+
+guide_bundle=$(rg -l 'https://iflytek.github.io/skillhub/guide/cli.html' "$repo_root/web/dist/assets" --glob 'router-*.js' | head -n 1)
+[[ -n $guide_bundle ]] || { echo "Built homepage does not contain the CLI guide link." >&2; exit 1; }
+guide_asset=${guide_bundle##*/}
+curl --fail --silent --show-error "https://skillhub.minapp.xin/assets/$guide_asset" | grep -Fq 'https://iflytek.github.io/skillhub/guide/cli.html'
+
+python3 - "$repo_root/deploy/minapp/production.json" "$production_dir/deployment.json" "$release_sha" "$image_tag" "$new_image_id" <<'PY'
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+import sys
+
+source_path, runtime_path, revision, image, image_id = map(Path, sys.argv[1:])
+record = {
+    "public_urls": ["https://skillhub.minapp.xin", "https://jie-skills.minapp.xin"],
+    "web": {
+        "source_revision": str(revision),
+        "image": str(image),
+        "image_id": str(image_id),
+        "verified_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    },
+    "server_image": "skillhub-minapp-server:8982d85-direct",
+    "database_and_storage": "existing persistent production volumes",
+}
+source_path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n")
+runtime = json.loads(runtime_path.read_text())
+runtime["web_release"] = record["web"]
+runtime_path.write_text(json.dumps(runtime, ensure_ascii=False, indent=2) + "\n")
+PY
+
+git -C "$repo_root" add deploy/minapp/production.json
+git -C "$repo_root" commit -m "deploy: record SkillHub web release $release_sha"
+git -C "$repo_root" push origin main
+
+while IFS= read -r existing_image; do
+  [[ -z $existing_image || $existing_image == "$image_tag" ]] || docker image rm "$existing_image"
+done < <(docker image ls --format '{{.Repository}}:{{.Tag}}' skillhub-minapp-web)
+
+docker inspect skillhub-web-1 --format 'web={{.Config.Image}} image_id={{.Image}} health={{.State.Health.Status}}'
+echo "Deployed source revision $release_sha"
+rm -f "$env_backup"
+env_backup=
+trap - EXIT

@@ -8,36 +8,18 @@
 
 本次复用 v0.2.26 的管理接口，仅替换 web；server、scanner、数据库与持久卷保持原版本。源码 main 与生产应用版本不同，不能因此顺带更新后端镜像或数据库迁移。
 
-## 构建与发布
+## 自动迭代发布
 
-在源码根目录执行。先完成生产配置和数据库备份，确认工作区提交及目标镜像标签：
-
-```bash
-pnpm -C web install --frozen-lockfile
-VITE_SITE_PRESENTATION_ENABLED=false pnpm -C web build
-release_sha=$(git rev-parse HEAD)
-docker build -f deploy/minapp/Dockerfile.web --build-arg SOURCE_REVISION="$release_sha" -t "skillhub-minapp-web:$release_sha" .
-```
-
-该 Dockerfile 复用现有生产 web 基础镜像的 nginx、入口脚本，并保留旧 hash 资源以支持发布前已经打开的页面；只覆盖新构建的静态文件。首次切换前，在临时容器验证真实管理员会话、用户列表、空间创建与刷新，再移除临时容器。
-
-v0.2.26 没有站点展示配置接口，因此该构建显式关闭新版展示配置读取，使用默认页面内容，并保留 OpenResty 提供的 jie-skills 标题；不屏蔽其他接口的鉴权或服务错误。以后后端支持展示配置时再移除此构建参数。
-
-将 `deploy/minapp/compose.web.yml` 复制到 `/data/skillhub/compose.web.yml`，在私有 `.env.release` 中设置 `SKILLHUB_MINAPP_WEB_IMAGE=skillhub-minapp-web:<完整提交 SHA>`。原有 `SKILLHUB_VERSION=v0.2.26` 保留。当前为本机镜像，异机重建需先构建或将镜像同步至私有仓库。
-
-生产固定使用三个文件（包括今后的 ps/up/config）：
+SkillHub Web 使用唯一的本机生产标签 `skillhub-minapp-web:production`。Web 代码合并并推送到 `main` 后，在源码仓库 `/data/skillhub-code` 执行：
 
 ```bash
-cd /data/skillhub
-docker compose -p skillhub --env-file .env.release -f compose.release.yml -f compose.host.yml -f compose.web.yml config --quiet
-docker compose -p skillhub --env-file .env.release -f compose.release.yml -f compose.host.yml -f compose.web.yml up -d --no-deps web
-docker compose -p skillhub --env-file .env.release -f compose.release.yml -f compose.host.yml -f compose.web.yml ps
+bash scripts/deploy-minapp-web.sh
 ```
 
-每步失败即停止。`--no-deps` 确保此次仅替换 web，两个域名仍转发相同的 3371 端口。通过浏览器验证 `/admin`、用户搜索、空间创建/成员/状态操作、退出登录后的拒绝访问，以及首页、技能详情和下载；仅清理本次创建的测试空间。
+脚本快进同步 `origin/main`，按项目锁定的 pnpm 版本构建 Web，更新 `/data/skillhub/.env.release` 中的镜像引用，仅重建 web 容器，等待健康检查，并核对两个公开首页及搜索 API。验收通过后，源码 `production.json` 和生产 `deployment.json` 会记录部署源码 SHA、镜像 ID 和验收时间，脚本提交并推送源码记录，再删除旧的 `skillhub-minapp-web` 镜像标签，只留下 `production`。清理范围不包含其他项目镜像。
 
-## 回退
+当前生产后端要求 Web 构建将 `VITE_SITE_PRESENTATION_ENABLED` 设为 `false`。Dockerfile 复用生产 Nginx 基础镜像和配置，只覆盖静态文件。生产 Compose 固定组合 `compose.release.yml`、`compose.host.yml` 和 `compose.web.yml`，通过 `--no-deps web` 发布。后端、扫描器、数据库和数据卷不由此流程升级。后端或数据库迁移须独立核对兼容性、迁移和恢复流程。
 
-将私有 env 中 `SKILLHUB_MINAPP_WEB_IMAGE` 改为备份记录的原 web 镜像完整名称，然后使用上述三个文件执行 `up -d --no-deps web`。无需恢复数据库或文件卷；本次未更改 schema。移除覆盖文件或忘记第三个 `-f` 会选择旧发布镜像，因此不要混用编排命令。
+发布只保留一个生产镜像标签，不保留可直接切换的旧镜像副本。发布前应确认提交适配当前生产 API。构建、容器健康或公网验收失败时脚本停止，不会删除旧镜像标签；恢复指定旧版需要从源码重新构建。
 
-镜像标签、实际 image ID、源码 SHA、验收和回退目标记录在生产目录的 `deployment.json`；私有 env 不入库。
+部署状态提交在 `production.json`，生产目录的 `deployment.json` 保存线上运行副本。`.env.release` 含私密配置，不入库。

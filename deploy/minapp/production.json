@@ -1,0 +1,15 @@
+{
+  "public_urls": [
+    "https://skillhub.minapp.xin",
+    "https://jie-skills.minapp.xin"
+  ],
+  "web": {
+    "source_revision": "de27ff50c1352f81b12d697b136b23e484869b6f",
+    "change_commit": "de2e7b87bdc8f32358983e631c05f53caad96524",
+    "image": "skillhub-minapp-web:de2e7b87-homepage-cli",
+    "image_id": "sha256:69d87c6dadeff9c53c167e745168d5341ce24e9deddf1a0f33313dbd6c4c93a4",
+    "verified_at": "2026-12-08T01:45:02Z"
+  },
+  "server_image": "skillhub-minapp-server:8982d85-direct",
+  "database_and_storage": "existing persistent production volumes"
+}

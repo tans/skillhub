@@ -1,0 +1,11 @@
+[Unit]
+Description=Check SkillHub main for web updates every ten minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=10min
+Persistent=true
+Unit=skillhub-web-deploy.service
+
+[Install]
+WantedBy=timers.target
