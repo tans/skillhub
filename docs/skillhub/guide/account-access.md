@@ -21,13 +21,13 @@
 先让 CLI 指向要使用的实例，再登录：
 
 ```bash
-skillhub login --registry https://skillhub.example.com
-skillhub whoami --registry https://skillhub.example.com
+skicli login --registry https://skillhub.example.com
+skicli whoami --registry https://skillhub.example.com
 ```
 
-`skillhub login` 先按命令行、环境变量、当前注册中心保存记录的优先级读取 Token；没有读取到 Token 时进入设备授权，已保存凭据收到 HTTP 401 时也会在报告后进入设备授权，新登录成功前不会删除旧记录。`--token` 或 `SKILLHUB_TOKEN` 提供的 Token 被拒绝时不会自动替换：CLI 会指出该输入并说明如何去掉它后重试。按照终端显示的网址和设备码，在浏览器确认授权；远程终端可加 `--no-open`，自行打开网址。授权完成后用 `whoami` 检查身份。
+`skicli login` 先按命令行、环境变量、当前注册中心保存记录的优先级读取 Token；没有读取到 Token 时进入设备授权，已保存凭据收到 HTTP 401 时也会在报告后进入设备授权，新登录成功前不会删除旧记录。`--token` 或 `SKICLI_TOKEN` 提供的 Token 被拒绝时不会自动替换：CLI 会指出该输入并说明如何去掉它后重试。按照终端显示的网址和设备码，在浏览器确认授权；远程终端可加 `--no-open`，自行打开网址。授权完成后用 `whoami` 检查身份。
 
-CLI 凭据按注册中心保存。切换 `--registry` 或 `SKILLHUB_REGISTRY` 后，原实例的登录不会自动变成新实例的登录。仅在网页中登录也不会直接替代 CLI 凭据。
+CLI 凭据按注册中心保存。切换 `--registry` 或 `SKICLI_REGISTRY` 后，原实例的登录不会自动变成新实例的登录。仅在网页中登录也不会直接替代 CLI 凭据。
 
 需要自动化时可以使用 API Token。将真实值交给运行环境的密钥管理方式，不写进技能包、项目源码、截图或共享日志。CLI 参数与环境变量优先级见 [CLI 使用参考](./cli.md)。
 
@@ -37,7 +37,7 @@ CLI 凭据按注册中心保存。切换 `--registry` 或 `SKILLHUB_REGISTRY` �
 2. 新建 Token，填写便于识别用途的名称。页面会检查空名称、超过 64 个字符及当前列表页可见的重复名称。
 3. 选择不过期、7 天、30 天、90 天或自定义到期时间；自定义时间必须有效且在未来。
 4. 创建成功后立即复制并妥善保存完整值。关闭创建结果后，列表只提供名称、前缀、创建时间、到期时间和最近使用时间等摘要，不提供完整 Token 的再次查看。
-5. 在目标客户端配置凭据，再通过 `skillhub whoami` 验证实例和身份。
+5. 在目标客户端配置凭据，再通过 `skicli whoami` 验证实例和身份。
 
 Token 代表所属账号进行请求，不会绕过该账号的资源权限。页面创建弹窗不提供任意角色授予功能。
 
@@ -49,7 +49,7 @@ Token 代表所属账号进行请求，不会绕过该账号的资源权限。�
 
 ```bash
 # 只退出当前指定注册中心的 CLI 登录
-skillhub logout --registry https://skillhub.example.com
+skicli logout --registry https://skillhub.example.com
 ```
 
 `logout` 删除该注册中心的本地保存凭据，不等于从服务端撤销所有 API Token，也不会删除已安装技能。若环境变量仍提供 Token，后续命令仍可能使用该环境变量；排查时同时核对凭据来源。
@@ -67,7 +67,7 @@ skillhub logout --registry https://skillhub.example.com
 | 现象 | 检查顺序 |
 | --- | --- |
 | 网页已登录，CLI 仍提示未认证 | 核对注册中心；执行 CLI 登录和 `whoami`，不要将浏览器 Cookie 当作 CLI Token |
-| CLI 登录后仍使用错误账号 | 检查命令行 Token、`SKILLHUB_TOKEN` 和该注册中心保存的凭据优先级 |
+| CLI 登录后仍使用错误账号 | 检查命令行 Token、`SKICLI_TOKEN` 和该注册中心保存的凭据优先级 |
 | Token 不能调用某接口 | 检查是否过期/撤销、账号及资源权限、Token 的使用范围；保留公开错误信息和 `requestId` |
 | 找回密码收不到邮件 | 核对邮箱、垃圾邮件、实例 SMTP 配置和服务日志；不要反复请求来绕过限流 |
 | 登录成功后又回到登录页 | 检查后续身份请求、Cookie、代理和会话配置，不通过清空数据库排障 |

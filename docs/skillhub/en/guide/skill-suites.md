@@ -6,8 +6,8 @@ A Skill Suite is a separately versioned collection of exact published Skill vers
 
 | Resource | Purpose | How to use it |
 | --- | --- | --- |
-| Skill | One package containing `SKILL.md` | Install with `skillhub install`; use in an Agent |
-| Skill Suite | A pinned collection with an Entry Skill | Install all members with `skillhub suite install` |
+| Skill | One package containing `SKILL.md` | Install with `skicli install`; use in an Agent |
+| Skill Suite | A pinned collection with an Entry Skill | Install all members with `skicli suite install` |
 | Suite Bundle | An author's ZIP or folder containing a manifest and member packages | Import, preview, confirm and complete review in the Web UI |
 
 A [Bundle](./suite-bundle) is an authoring format. A Suite is not a workflow runtime: coordination depends on the entry and member instructions. A Skill can still be installed independently.
@@ -18,21 +18,21 @@ Installation ends at separate member files. Agent usage starts with an explicit 
 
 ## Install a Suite
 
-Follow the related Suites on a Skill detail page to inspect the entry, pinned members and installability. A related-Suite badge denotes membership, not a mandatory dependency. Ordinary `skillhub search` searches Skills, and same-named Suites require the explicit `suite` command.
+Follow the related Suites on a Skill detail page to inspect the entry, pinned members and installability. A related-Suite badge denotes membership, not a mandatory dependency. Ordinary `skicli search` searches Skills, and same-named Suites require the explicit `suite` command.
 
 Replace the example coordinate below with a real Suite. Log in to the appropriate registry for restricted resources.
 
 ```bash
-skillhub login
+skicli login
 # Run from the target project root
-skillhub suite install @team/example-suite --scope project --agent codex
+skicli suite install @team/example-suite --scope project --agent codex
 # Or target Claude Code
-skillhub suite install @team/example-suite --scope project --agent claude-code
+skicli suite install @team/example-suite --scope project --agent claude-code
 # Pin a Suite version at user scope
-skillhub suite install @team/example-suite --version 1.0.0 --scope user --agent codex
+skicli suite install @team/example-suite --version 1.0.0 --scope user --agent codex
 ```
 
-Use `--registry <url>` for a self-hosted registry. The server must advertise `skill-suite-v1`. If the CLI does not recognize the command, inspect `skillhub version` and `skillhub help suite`.
+Use `--registry <url>` for a self-hosted registry. The server must advertise `skill-suite-v1`. If the CLI does not recognize the command, inspect `skicli version` and `skicli help suite`.
 
 Project-scoped Codex members are installed separately:
 
@@ -57,10 +57,10 @@ The Suite coordinate identifies the installation; invoke the actual Entry Skill 
 ## Check, upgrade and remove
 
 ```bash
-skillhub suite check @team/example-suite
-skillhub suite upgrade @team/example-suite --check
-skillhub suite upgrade @team/example-suite
-skillhub suite remove @team/example-suite
+skicli suite check @team/example-suite
+skicli suite upgrade @team/example-suite --check
+skicli suite upgrade @team/example-suite
+skicli suite remove @team/example-suite
 ```
 
 `check` reports member state and remote version information. `upgrade --check` previews changes. A member release does not mutate an installed Suite: upgrades follow a new SuiteVersion's pinned plan. Manage Suite-owned targets through the Suite lifecycle.
@@ -75,7 +75,7 @@ A version supports up to 100 distinct members and requires one member as entry. 
 
 ## Read local check results
 
-`skillhub suite check` reads inventory and remote Suite state; it is not fully offline. Member `ok` means directory content matches the pinned fingerprint, `missing` means the directory is absent, and `modified` means content changed. The whole Suite is `current` only when the remote latest version matches, the installed version remains installable, and every member is `ok`.
+`skicli suite check` reads inventory and remote Suite state; it is not fully offline. Member `ok` means directory content matches the pinned fingerprint, `missing` means the directory is absent, and `modified` means content changed. The whole Suite is `current` only when the remote latest version matches, the installed version remains installable, and every member is `ok`.
 
 JSON `ok: false` can indicate detected changes rather than a thrown command error. Automation should inspect member and remote state, not just the process exit code.
 

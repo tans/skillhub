@@ -33,15 +33,15 @@
 以下坐标是示例，先替换为实际搜索结果；默认注册中心与自托管实例不能混为一谈。
 
 ```bash
-skillhub search pdf
+skicli search pdf
 # 在目标项目根目录安装给 Codex
-skillhub install @team/example-skill --scope project --agent codex
-skillhub list --agent codex
+skicli install @team/example-skill --scope project --agent codex
+skicli list --agent codex
 # 需要复现特定版本时显式指定
-skillhub install @team/example-skill --version 1.0.0 --scope project --agent codex
+skicli install @team/example-skill --version 1.0.0 --scope project --agent codex
 ```
 
-CLI 普通搜索返回 Skill，不搜索 Suite。`search` 不提供网页全部筛选参数，使用 `skillhub help search` 核对支持的参数。私有实例可为每条命令追加 `--registry https://skillhub.example.com`。
+CLI 普通搜索返回 Skill，不搜索 Suite。`search` 不提供网页全部筛选参数，使用 `skicli help search` 核对支持的参数。私有实例可为每条命令追加 `--registry https://skillhub.example.com`。
 
 安装成功后检查输出目录和 `SKILL.md`，让 Agent 发现该技能并提出实际任务。下载 ZIP 只是获得文件，并不会自动放入 Agent 目录。更新、目标冲突、版本保护和卸载参见 [CLI 使用参考](./cli.md)。
 

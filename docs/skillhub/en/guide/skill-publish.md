@@ -125,14 +125,14 @@ Web names are stored in platform version metadata without rewriting `SKILL.md` o
 
 ```bash
 # Configure the SkillHub registry
-export SKILLHUB_REGISTRY=https://skillhub.example.com
-export SKILLHUB_TOKEN=YOUR_API_TOKEN
+export SKICLI_REGISTRY=https://skillhub.example.com
+export SKICLI_TOKEN=YOUR_API_TOKEN
 
 # Publish to default namespace
-skillhub publish ./my-skill
+skicli publish ./my-skill
 
 # Publish to specific namespace
-skillhub publish ./my-skill --namespace my-team
+skicli publish ./my-skill --namespace my-team
 ```
 
 > The ClawHub CLI publish and sync protocols are not compatible with SkillHub. Use the SkillHub CLI above for publishing.

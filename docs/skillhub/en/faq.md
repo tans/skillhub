@@ -35,8 +35,8 @@ Also check proxy body and Scanner upload limits; multipart settings alone do not
 A: Use the first-party CLI:
 
 ```bash
-npm install -g @astron-team/skillhub
-skillhub search pdf
+npm install -g skicli
+skicli search pdf
 ```
 
 Follow [Quick Start](./quickstart.html) to select a registry, scope, and Agent. Publishing and restricted resources require login. See [OpenClaw integration](https://github.com/iflytek/skillhub/blob/main/docs/openclaw-integration-en.md) for compatibility boundaries; do not mix its publish protocol with SkillHub CLI.
@@ -65,7 +65,7 @@ A: Inspect the actual error and `requestId`, then check permissions, name valida
 
 ## Q: How do I search for or operate on a skill package within a specific namespace?
 
-A: Select the namespace in the UI. To install with the CLI, use `skillhub install @team/example-skill`, replacing the coordinate with a real resource. `skillhub search` searches skills; `skillhub suite install` installs suites. Exporting and reimporting is not a search troubleshooting step.
+A: Select the namespace in the UI. To install with the CLI, use `skicli install @team/example-skill`, replacing the coordinate with a real resource. `skicli search` searches skills; `skicli suite install` installs suites. Exporting and reimporting is not a search troubleshooting step.
 
 ## Q: What is the recommended deployment method? Can I pull the images and deploy manually?
 
@@ -136,7 +136,7 @@ A: First deploy the Server release that is compatible with the 2.1.0 protocol. W
 
 During the mixed-version window, keep AI Defense disabled in both upload and local modes (the default is `SKILLHUB_SCANNER_USE_AI_DEFENSE=false`). If AI Defense must remain enabled before the upgrade, configure its credential directly in the old Scanner environment using the variable supported by that Scanner version; never put an AI Defense key in URL query parameters or request bodies.
 
-## Q: How do I troubleshoot a `registry returned 400` error from `skillhub publish` (CLI)?
+## Q: How do I troubleshoot a `registry returned 400` error from `skicli publish` (CLI)?
 
 A: A 400 usually means backend validation failed. Common causes:
 
@@ -208,7 +208,7 @@ A:
 docker image inspect ghcr.io/iflytek/skillhub-server:latest --format '{{index .Config.Labels "org.opencontainers.image.version"}}'
 ```
 
-- Check the CLI version: `skillhub version`.
+- Check the CLI version: `skicli version`.
 - For customization (e.g. changing the logo), it is recommended to fork the latest code, modify it, and build your own Docker image.
 
 ## Q: The page loads, but the login / register APIs return 502?
@@ -289,7 +289,7 @@ A `USER_ADMIN` can manage user status and assign platform roles other than `SUPE
 
 ## Q: How do I install multiple skills in bulk?
 
-A: Use [Suites](./guide/skill-suites.html) and `skillhub suite install` for pinned members managed together, `skillhub sync pull` for team workspaces, or separate `skillhub install` commands for unrelated skills. Suite Bundle is an authoring import format, not a local installation command.
+A: Use [Suites](./guide/skill-suites.html) and `skicli suite install` for pinned members managed together, `skicli sync pull` for team workspaces, or separate `skicli install` commands for unrelated skills. Suite Bundle is an authoring import format, not a local installation command.
 
 ## Q: Where do I submit a saved Skill Suite draft for review, and why is the button missing or disabled?
 

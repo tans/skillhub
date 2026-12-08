@@ -273,8 +273,8 @@ DeepSeek Harness 从最近的 Git 仓库根目录解析项目技能，而 skicli
 `outdated` 需要包含此命令的 CLI 版本；仅升级服务端，不会给旧 CLI 增加该命令。
 
 ```bash
-skillhub outdated --json
-skillhub outdated --namespace team --agent codex --registry https://skillhub.example.com
+skicli outdated --json
+skicli outdated --namespace team --agent codex --registry https://skillhub.example.com
 ```
 
 默认只检查当前生效 Registry 的已安装技能，不自动访问其他来源。命令不下载、不获取安装锁、

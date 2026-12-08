@@ -35,8 +35,8 @@ skillhub:
 A: 优先使用第一方 CLI：
 
 ```bash
-npm install -g @astron-team/skillhub
-skillhub search pdf
+npm install -g skicli
+skicli search pdf
 ```
 
 按 [快速开始](./quickstart.html) 选择注册中心、安装位置和 Agent。发布和受限资源访问需要登录。ClawHub 兼容接口的范围见 [集成说明](https://github.com/iflytek/skillhub/blob/main/docs/openclaw-integration.md)，不要将其发布协议与 SkillHub CLI 混用。
@@ -65,7 +65,7 @@ A: 先查看页面或接口的错误信息和 `requestId`，核对当前账号�
 
 ## Q: 如何搜索或操作指定命名空间中的技能包（Skill）？
 
-A: 在网页中选择命名空间；CLI 安装可使用 `skillhub install @team/example-skill`，其中坐标应替换成真实资源。`skillhub search` 搜索技能，`skillhub suite install` 安装套装。命名空间迁移与搜索不是同一操作，不需要通过导出再导入来解决搜索问题。
+A: 在网页中选择命名空间；CLI 安装可使用 `skicli install @team/example-skill`，其中坐标应替换成真实资源。`skicli search` 搜索技能，`skicli suite install` 安装套装。命名空间迁移与搜索不是同一操作，不需要通过导出再导入来解决搜索问题。
 
 ## Q: 推荐的部署方式是什么？可以自己拉镜像手动部署吗？
 
@@ -139,7 +139,7 @@ A: 必须先部署兼容 2.1.0 协议的 Server，在旧 Scanner 仍运行时排
 
 混合版本期间，upload 和 local mode 都应保持 AI Defense 关闭（默认 `SKILLHUB_SCANNER_USE_AI_DEFENSE=false`）。如果升级前必须继续使用 AI Defense，应按旧 Scanner 版本支持的环境变量把凭据直接配置到旧 Scanner 环境中；不要把 AI Defense key 放入 URL query 参数或请求体。
 
-## Q: 使用 CLI `skillhub publish` 报错 `registry returned 400` 怎么排查？
+## Q: 使用 CLI `skicli publish` 报错 `registry returned 400` 怎么排查？
 
 A: 400 通常是后端校验未通过。常见原因：
 
@@ -211,7 +211,7 @@ A:
 docker image inspect ghcr.io/iflytek/skillhub-server:latest --format '{{index .Config.Labels "org.opencontainers.image.version"}}'
 ```
 
-- 查看 CLI 版本：`skillhub version`。
+- 查看 CLI 版本：`skicli version`。
 - 如需定制（如修改 logo 等），建议基于最新代码进行二次开发并自行构建 docker 镜像。
 
 ## Q: 页面能打开，但登录 / 注册接口返回 502？
@@ -292,7 +292,7 @@ A: 外部登录先按实例现有准入策略处理。首次创建且状态为 `
 
 ## Q: 如何批量安装多个技能包？
 
-A: 需要固定成员版本并统一升级时，使用 [技能套装](./guide/skill-suites.html) 的 `skillhub suite install`。同步团队命名空间工作区时，使用 [CLI](./guide/cli.html) 的 `skillhub sync pull`。若只是独立安装几个无关技能，可分别运行 `skillhub install`；Suite Bundle 是发布者的导入格式，不是本地安装命令。
+A: 需要固定成员版本并统一升级时，使用 [技能套装](./guide/skill-suites.html) 的 `skicli suite install`。同步团队命名空间工作区时，使用 [CLI](./guide/cli.html) 的 `skicli sync pull`。若只是独立安装几个无关技能，可分别运行 `skicli install`；Suite Bundle 是发布者的导入格式，不是本地安装命令。
 
 ## Q: 技能套装保存草稿后，在哪里提交审核？按钮不显示或不可用怎么办？
 

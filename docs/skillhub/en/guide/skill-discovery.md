@@ -33,15 +33,15 @@ A related-Suite badge means the skill belongs to a Suite visible to you. Details
 Replace the example coordinate with a real search result. Keep the default registry and your private instance distinct.
 
 ```bash
-skillhub search pdf
+skicli search pdf
 # Run from the target project root
-skillhub install @team/example-skill --scope project --agent codex
-skillhub list --agent codex
+skicli install @team/example-skill --scope project --agent codex
+skicli list --agent codex
 # Pin a specific release when needed
-skillhub install @team/example-skill --version 1.0.0 --scope project --agent codex
+skicli install @team/example-skill --version 1.0.0 --scope project --agent codex
 ```
 
-Ordinary CLI search returns Skills, not Suites. It does not expose all Web filters; check `skillhub help search`. Add `--registry https://skillhub.example.com` for a self-hosted instance.
+Ordinary CLI search returns Skills, not Suites. It does not expose all Web filters; check `skicli help search`. Add `--registry https://skillhub.example.com` for a self-hosted instance.
 
 Check the reported destination and its `SKILL.md`, let your Agent discover the skill, then provide a task. Downloading a ZIP only obtains files; it does not place them in an Agent directory. See [CLI reference](./cli.md) for upgrades, conflicts and removal.
 

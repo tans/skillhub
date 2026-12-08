@@ -1,6 +1,6 @@
 ---
 name: skillhub-cli
-description: Connect an Agent to a SkillHub registry and use the official skicli to search, install, list, or explicitly upgrade SkillHub skills. Use when a user asks to connect SkillHub, install a SkillHub skill, or manage skills previously installed from SkillHub.
+description: Connect an Agent to a SkillHub registry and use the first-party skicli to search, install, list, or explicitly upgrade SkillHub skills. Use when a user asks to connect SkillHub, install a SkillHub skill, or manage skills previously installed from SkillHub.
 version: 2.0.3
 license: Apache-2.0
 ---

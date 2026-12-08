@@ -122,14 +122,14 @@ metadata:
 
 ```bash
 # 配置 SkillHub 注册中心
-export SKILLHUB_REGISTRY=https://skillhub.example.com
-export SKILLHUB_TOKEN=YOUR_API_TOKEN
+export SKICLI_REGISTRY=https://skillhub.example.com
+export SKICLI_TOKEN=YOUR_API_TOKEN
 
 # 发布到默认命名空间
-skillhub publish ./my-skill
+skicli publish ./my-skill
 
 # 发布到指定命名空间
-skillhub publish ./my-skill --namespace my-team
+skicli publish ./my-skill --namespace my-team
 ```
 
 > ClawHub CLI 的发布与同步协议与 SkillHub 不兼容。发布请使用上面的 SkillHub CLI。

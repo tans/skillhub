@@ -285,8 +285,8 @@ ZIP, and `.skillcli/` is excluded when an installed directory is published again
 `outdated` requires a CLI version containing this command; upgrading the server does not add it to an older CLI.
 
 ```bash
-skillhub outdated --json
-skillhub outdated --namespace team --agent codex --registry https://skillhub.example.com
+skicli outdated --json
+skicli outdated --namespace team --agent codex --registry https://skillhub.example.com
 ```
 
 The command checks installations in the effective registry only. It does not download, acquire
