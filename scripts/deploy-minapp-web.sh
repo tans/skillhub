@@ -72,10 +72,10 @@ for url in https://skillhub.minapp.xin/ https://jie-skills.minapp.xin/; do
 done
 curl --fail --silent --show-error 'https://skillhub.minapp.xin/api/v1/skills?limit=1' --output /dev/null
 
-guide_bundle=$(rg -l 'https://iflytek.github.io/skillhub/guide/cli.html' "$repo_root/web/dist/assets" --glob 'router-*.js' | head -n 1)
+guide_bundle=$(grep -lF 'https://iflytek.github.io/skillhub/guide/cli.html' "$repo_root"/web/dist/assets/router-*.js | head -n 1)
 [[ -n $guide_bundle ]] || { echo "Built homepage does not contain the CLI guide link." >&2; exit 1; }
 guide_asset=${guide_bundle##*/}
-curl --fail --silent --show-error "https://skillhub.minapp.xin/assets/$guide_asset" | grep -Fq 'https://iflytek.github.io/skillhub/guide/cli.html'
+curl --fail --silent --show-error "https://skillhub.minapp.xin/assets/$guide_asset" | grep -F 'https://iflytek.github.io/skillhub/guide/cli.html' >/dev/null
 
 python3 - "$repo_root/deploy/minapp/production.json" "$production_dir/deployment.json" "$release_sha" "$image_tag" "$new_image_id" <<'PY'
 import json
