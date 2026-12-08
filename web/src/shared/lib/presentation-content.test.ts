@@ -49,7 +49,7 @@ describe('presentation allowlist and safe links', () => {
     const value = defaultSitePresentation()
     value.links.cliDocumentation = 'https://github.com/iflytek/skillhub/tree/main/cli'
     value.links.cliPackage = 'https://www.npmjs.com/package/@astron-team/skillhub'
-    expect(presentationLinkUrl(value, 'cliDocumentation')).toBe('https://github.com/tans/skicli')
+    expect(presentationLinkUrl(value, 'cliDocumentation')).toBe('https://iflytek.github.io/skillhub/guide/cli.html')
     expect(presentationLinkUrl(value, 'cliPackage')).toBe('https://www.npmjs.com/package/skicli')
     value.links.cliPackage = 'https://example.com/custom-cli'
     expect(presentationLinkUrl(value, 'cliPackage')).toBe('https://example.com/custom-cli')

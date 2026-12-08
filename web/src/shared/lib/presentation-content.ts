@@ -155,7 +155,7 @@ export const PRESENTATION_ITEMS = {
 export const PRESENTATION_LINKS = {
   "repository": "https://github.com/iflytek/skillhub",
   "documentation": "https://iflytek.github.io/skillhub/",
-  "cliDocumentation": "https://github.com/tans/skicli",
+  "cliDocumentation": "https://iflytek.github.io/skillhub/guide/cli.html",
   "cliPackage": "https://www.npmjs.com/package/skicli",
   "license": "https://github.com/iflytek/skillhub/blob/main/LICENSE",
   "contributing": "https://github.com/iflytek/skillhub/blob/main/CONTRIBUTING.md",
@@ -174,8 +174,8 @@ const hasUnsafeUrlCharacters = (value: string) => Array.from(value).some(charact
 /** Root-relative links belong to this frontend, including deployments under a base path. */
 export function presentationLinkUrl(settings: SitePresentationSettings, slot: PresentationLink, fallback: string = PRESENTATION_LINKS[slot]): string {
   const value = settings.links[slot]?.trim()
-  // Preserve custom URLs, but upgrade the two known upstream CLI defaults in saved settings.
-  if (slot === 'cliDocumentation' && value === 'https://github.com/iflytek/skillhub/tree/main/cli') return PRESENTATION_LINKS.cliDocumentation
+  // Preserve custom URLs, but upgrade known legacy CLI defaults in saved settings.
+  if (slot === 'cliDocumentation' && (value === 'https://github.com/iflytek/skillhub/tree/main/cli' || value === 'https://github.com/tans/skicli')) return PRESENTATION_LINKS.cliDocumentation
   if (slot === 'cliPackage' && value === 'https://www.npmjs.com/package/@astron-team/skillhub') return PRESENTATION_LINKS.cliPackage
   if (value?.startsWith('/')) {
     try {
