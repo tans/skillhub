@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.service;
 
 import com.iflytek.skillhub.dto.SkillEvalDtos.*;
+import com.iflytek.skillhub.config.SkillEvalHookProperties;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
@@ -39,7 +40,8 @@ class SkillEvalValidationTest {
         SkillVersionRepository versions = mock(SkillVersionRepository.class);
         SkillOwnerAccessPolicy policy = mock(SkillOwnerAccessPolicy.class);
         SkillEvalRepository repository = mock(SkillEvalRepository.class);
-        SkillEvalAppService service = new SkillEvalAppService(skills, versions, policy, repository, mock(AuditLogService.class));
+        SkillEvalAppService service = new SkillEvalAppService(skills, versions, policy, repository,
+                mock(AuditLogService.class), new SkillEvalHookProperties());
         PlatformPrincipal token = new PlatformPrincipal("owner", "Owner", null, null, "api_token", Set.of("SUPER_ADMIN"));
         assertThrows(DomainForbiddenException.class, () -> service.get(1, 2, null, Map.of()));
         assertThrows(DomainForbiddenException.class, () -> service.get(1, 2, token, Map.of()));
@@ -60,7 +62,8 @@ class SkillEvalValidationTest {
         SkillVersionRepository versions = mock(SkillVersionRepository.class);
         SkillOwnerAccessPolicy policy = mock(SkillOwnerAccessPolicy.class);
         SkillEvalRepository repository = mock(SkillEvalRepository.class);
-        SkillEvalAppService service = new SkillEvalAppService(skills, versions, policy, repository, mock(AuditLogService.class));
+        SkillEvalAppService service = new SkillEvalAppService(skills, versions, policy, repository,
+                mock(AuditLogService.class), new SkillEvalHookProperties());
         Skill skill = new Skill(10L, "demo", "owner", SkillVisibility.PRIVATE);
         when(skills.findById(1L)).thenReturn(Optional.of(skill));
         when(policy.isResponsible(skill, "owner")).thenReturn(true);
