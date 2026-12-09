@@ -4,11 +4,11 @@
     "https://jie-skills.minapp.xin"
   ],
   "web": {
-    "source_revision": "625d9cbae52e3afecacc406f2c964e1fda810f64",
+    "source_revision": "2a1b8c0ec860b1effff9b517f9f69d7b25895c89",
     "image": "skillhub-minapp-web:production",
-    "image_id": "sha256:21e685f480f0e9a4dee15eb56d8a56d4cb5e841192cc4a28444b90599e8e08e9",
-    "verified_at": "2026-12-09T02:10:07+00:00"
+    "image_id": "sha256:449531e68cef6abf573093e5a3ffb13a70cf1be9b578f5f70589f3b46696c13c",
+    "verified_at": "2026-12-09T03:33:11+00:00"
   },
-  "server_image": "skillhub-minapp-server:dd96888b-eval",
+  "server_image": "skillhub-minapp-server:2a1b8c0e-spaces",
   "database_and_storage": "existing persistent production volumes"
 }
