@@ -127,7 +127,7 @@ public class SkillController extends BaseApiController {
                 ? Set.of() : principal.platformRoles();
         SkillQueryService.SkillDetailDTO detail = skillQueryService.getSkillDetail(
                 namespace, slug, skillId, userId, namespaceRoles,
-                principal == null || "api_token".equals(principal.oauthProvider()) ? Set.of() : platformRoles);
+                platformRoles);
         PageResponse<SkillSuiteReferenceResponse> memberOfSuites =
                 skillSuiteAppService.findVisibleMemberships(
                         detail.id(), userId, namespaceRoles, platformRoles, 0, 20);
@@ -193,7 +193,7 @@ public class SkillController extends BaseApiController {
                 ? Set.of() : principal.platformRoles();
         SkillQueryService.SkillDetailDTO detail = skillQueryService.getSkillDetail(
                 namespace, slug, userId, namespaceRoles,
-                principal == null || "api_token".equals(principal.oauthProvider()) ? Set.of() : platformRoles);
+                platformRoles);
         return ok("response.success.read", skillSuiteAppService.findVisibleMemberships(
                 detail.id(), userId, namespaceRoles, platformRoles, page, size));
     }
@@ -439,11 +439,17 @@ public class SkillController extends BaseApiController {
     private Map<Long, NamespaceRole> inspectionRoles(String namespace, Map<Long, NamespaceRole> userNsRoles,
                                                       PlatformPrincipal principal) {
         Map<Long, NamespaceRole> roles = userNsRoles != null ? userNsRoles : Map.of();
-        if (principal != null && !"api_token".equals(principal.oauthProvider())
-                && principal.platformRoles() != null && principal.platformRoles().contains("SUPER_ADMIN")) {
+        if (principal != null && principal.platformRoles() != null
+                && (principal.platformRoles().contains("SUPER_ADMIN")
+                || principal.platformRoles().contains("SKILL_ADMIN")
+                || principal.platformRoles().contains("USER_ADMIN"))) {
             return skillQueryService.namespaceRolesForSystemAdministratorInspection(namespace, roles);
         }
         return roles;
+    }
+
+    private Set<String> platformRoles(PlatformPrincipal principal) {
+        return principal == null || principal.platformRoles() == null ? Set.of() : principal.platformRoles();
     }
 
     @GetMapping("/{namespace}/{slug}/resolve")
@@ -454,7 +460,8 @@ public class SkillController extends BaseApiController {
             @RequestParam(required = false) String tag,
             @RequestParam(required = false) String hash,
             @RequestAttribute(value = "userId", required = false) String userId,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+            @AuthenticationPrincipal PlatformPrincipal principal) {
 
         SkillQueryService.ResolvedVersionDTO resolved = skillQueryService.resolveVersion(
                 namespace,
@@ -462,8 +469,10 @@ public class SkillController extends BaseApiController {
                 version,
                 tag,
                 hash,
+                null,
                 userId,
-                userNsRoles != null ? userNsRoles : Map.of()
+                inspectionRoles(namespace, userNsRoles, principal),
+                platformRoles(principal)
         );
 
         ResolveVersionResponse response = new ResolveVersionResponse(

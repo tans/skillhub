@@ -70,12 +70,16 @@ public class SkillEvalController extends BaseApiController {
                     schema = @io.swagger.v3.oas.annotations.media.Schema(implementation = RunUpdate.class)))
     public ApiResponse<Void> updateRun(@PathVariable long skillId, @PathVariable long versionId,
             @PathVariable UUID eventId,
-            @RequestHeader("X-SkillHub-Signature") String signature, HttpServletRequest request) {
+            @RequestHeader(value = "X-SkillHub-Signature", required = false) String signature,
+            @AuthenticationPrincipal PlatformPrincipal actor,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
+            HttpServletRequest request) {
         byte[] body;
         try { body = request.getInputStream().readNBytes(220_001); }
         catch (IOException exception) { throw new DomainBadRequestException("error.skill.eval.invalid"); }
         if (body.length > 220_000) throw new DomainBadRequestException("error.skill.eval.invalid");
-        verifySignature(signature, body);
+        if (signature != null) verifySignature(signature, body);
+        else service.authorizeRunUpdate(skillId, versionId, actor, roles);
         RunUpdate update;
         try { update = mapper.readValue(body, RunUpdate.class); }
         catch (Exception exception) { throw new DomainBadRequestException("error.skill.eval.invalid"); }

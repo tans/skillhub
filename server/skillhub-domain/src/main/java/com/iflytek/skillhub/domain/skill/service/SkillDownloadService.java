@@ -374,9 +374,15 @@ public class SkillDownloadService {
             throw VisibilityChecker.readDenied(skill, visibilityChecker.isDepartedOwner(skill, currentUserId));
         }
         if (namespace.getStatus() == NamespaceStatus.ARCHIVED
-                && !isNamespaceMember(namespace.getId(), currentUserId, userNsRoles)) {
+                && !isNamespaceMember(namespace.getId(), currentUserId, userNsRoles)
+                && !hasPlatformSkillRead(platformRoles)) {
             throw new DomainForbiddenException("error.namespace.archived", namespace.getSlug());
         }
+    }
+
+    private boolean hasPlatformSkillRead(Set<String> platformRoles) {
+        return platformRoles != null && (platformRoles.contains("SUPER_ADMIN")
+                || platformRoles.contains("SKILL_ADMIN") || platformRoles.contains("USER_ADMIN"));
     }
 
     private boolean isAnonymousDownloadAllowed(Skill skill) {

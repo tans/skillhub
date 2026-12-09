@@ -143,10 +143,17 @@ public class SkillSearchAppService {
     public SearchResponse searchAsSystemAdministrator(
             String keyword, String namespaceSlug, String sortBy, int page, int size,
             List<String> labelSlugs, String userId, SkillSearchSource source) {
+        return searchAsSystemAdministrator(keyword, namespaceSlug, sortBy, page, size, labelSlugs,
+                userId, source, false);
+    }
+
+    public SearchResponse searchAsSystemAdministrator(
+            String keyword, String namespaceSlug, String sortBy, int page, int size,
+            List<String> labelSlugs, String userId, SkillSearchSource source, boolean requireInstallableLatest) {
         Long namespaceId = namespaceSlug == null || namespaceSlug.isBlank()
                 ? null : namespaceService.getNamespaceBySlug(namespaceSlug).getId();
         return searchVisibleSkills(keyword, namespaceId, sortBy, page, size, labelSlugs,
-                new SearchVisibilityScope(userId, Set.of(), Set.of(), true), false, source);
+                new SearchVisibilityScope(userId, Set.of(), Set.of(), true), requireInstallableLatest, source);
     }
 
     public SearchResponse searchInstallableLatest(

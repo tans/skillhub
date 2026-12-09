@@ -59,6 +59,14 @@ public class SkillEvalAppService {
         else evals.blockRun(event.versionId(), event.reasonCode());
     }
 
+    public void authorizeRunUpdate(long skillId, long versionId, PlatformPrincipal actor,
+                                   Map<Long, NamespaceRole> memberships) {
+        if (actor == null || !hasPlatformEvalAccess(actor.platformRoles() == null ? Set.of() : actor.platformRoles())) {
+            throw new DomainForbiddenException("error.forbidden");
+        }
+        authorize(skillId, versionId, actor, memberships, false);
+    }
+
     public void updateRun(long skillId, long versionId, UUID eventId, RunUpdate update) {
         Set<String> statuses = Set.of("PENDING", "RUNNING", "PASSED", "FAILED", "ERROR", "SKIPPED");
         if (update == null || !statuses.contains(update.status())) throw invalid();
@@ -113,27 +121,36 @@ public class SkillEvalAppService {
 
     private void authorize(long skillId, long versionId, PlatformPrincipal actor,
                            Map<Long, NamespaceRole> memberships, boolean write) {
-        // CLI access is intentionally narrower than browser maintainer access.
         if (actor == null) throw new DomainForbiddenException("error.forbidden");
         boolean token = "api_token".equals(actor.oauthProvider());
-        if (token && !actor.tokenCapabilities().contains("skill:manage")) throw new DomainForbiddenException("error.forbidden");
-        Skill skill = skills.findById(skillId).orElseThrow(() -> new DomainNotFoundException("error.skill.notFound", skillId));
-        String ownerId = skill.getOwnerId();
-        if (token && (ownerId == null || !ownerId.equals(actor.userId()))) {
+        Set<String> roles = actor.platformRoles() == null ? Set.of() : actor.platformRoles();
+        boolean platformAdministrator = hasPlatformEvalAccess(roles);
+        boolean tokenCanEvaluate = platformAdministrator
+                && (actor.tokenCapabilities().contains("skill:read")
+                || actor.tokenCapabilities().contains("skill:manage"));
+        if (token && !actor.tokenCapabilities().contains("skill:manage") && !tokenCanEvaluate) {
             throw new DomainForbiddenException("error.forbidden");
         }
-        if (token) ownerAccess.assertCanWrite(skill, actor.userId(), Set.of());
-        Set<String> roles = actor.platformRoles() == null ? Set.of() : actor.platformRoles();
+        Skill skill = skills.findById(skillId).orElseThrow(() -> new DomainNotFoundException("error.skill.notFound", skillId));
+        if (token && !platformAdministrator
+                && (skill.getOwnerId() == null || !skill.getOwnerId().equals(actor.userId()))) {
+            throw new DomainForbiddenException("error.forbidden");
+        }
+        if (token && !platformAdministrator) ownerAccess.assertCanWrite(skill, actor.userId(), Set.of());
         NamespaceRole role = memberships == null ? null : memberships.get(skill.getNamespaceId());
         if (!(ownerAccess.isResponsible(skill, actor.userId()) || role == NamespaceRole.OWNER || role == NamespaceRole.ADMIN
-                || roles.contains("SUPER_ADMIN") || roles.contains("SKILL_ADMIN"))) {
+                || platformAdministrator)) {
             throw new DomainForbiddenException("error.forbidden");
         }
-        if (write && !roles.contains("SKILL_ADMIN")) ownerAccess.assertCanWrite(skill, actor.userId(), roles);
+        if (write && !platformAdministrator) ownerAccess.assertCanWrite(skill, actor.userId(), roles);
         // Serialize definition/report writes for the same version and reject mismatched coordinates.
         var version = write ? versions.findByIdForUpdate(versionId) : versions.findById(versionId);
         version.filter(v -> v.getSkillId().equals(skillId))
                 .orElseThrow(() -> new DomainNotFoundException("error.skill.version.notFound", versionId));
+    }
+
+    private boolean hasPlatformEvalAccess(Set<String> roles) {
+        return roles.contains("SUPER_ADMIN") || roles.contains("SKILL_ADMIN") || roles.contains("USER_ADMIN");
     }
 
     static void validateDefinition(Definition definition) {

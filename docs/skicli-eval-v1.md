@@ -81,3 +81,7 @@ When hooks are disabled, uploads still create a visible run in the Eval tab with
 The Eval tab renders standard run metadata and recognizes common report sections such as `summary`, `metrics`, `sections`, `agents`, `cases` and `artifacts`. Additional keys are preserved and shown in a raw structured section, so Multica can add different evaluation Skills and rubrics without changing the storage schema. Artifact links are limited to HTTP(S). Store large reports in controlled object storage and include access-controlled URLs, hashes and names. Do not place credentials, raw production inputs or sensitive traces in reports.
 
 Automatic reports are self-reported runner data, not certification and not an automatic publish gate. Existing SkillHub review and publication workflows remain the human release decision point.
+
+## Platform administrator access
+
+`SUPER_ADMIN`, `SKILL_ADMIN` and `USER_ADMIN` can discover, resolve and download published skills across namespaces, including private and unindexed skills. Their API tokens need `skill:read`. These roles can read versioned Eval data and submit Eval reports with a `skill:read` token. Creating Eval suites remains a browser administrator/maintainer action. Updating automatic Eval runs continues to require the configured HMAC signature.

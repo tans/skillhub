@@ -46,8 +46,9 @@ public class CliSkillController extends BaseApiController {
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "20") int limit,
             @RequestAttribute(value = "userId", required = false) String userId,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
-        var result = cliSkillAppService.search(q, limit, userId, userNsRoles);
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+            @AuthenticationPrincipal PlatformPrincipal principal) {
+        var result = cliSkillAppService.search(q, limit, userId, userNsRoles, platformRoles(principal));
         return ok("response.success.read", new CliSearchResponse(
                 result.items().stream()
                         .map(item -> new CliSearchItemResponse(item.namespace(), item.slug(), item.latestVersion(), item.summary()))
@@ -64,9 +65,11 @@ public class CliSkillController extends BaseApiController {
             @RequestParam(required = false) String version,
             @RequestParam(required = false) Long skillId,
             @RequestAttribute(value = "userId", required = false) String userId,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+            @AuthenticationPrincipal PlatformPrincipal principal) {
         return ok("response.success.read",
-                cliSkillAppService.resolve(namespace, slug, version, skillId, userId, userNsRoles));
+                cliSkillAppService.resolve(namespace, slug, version, skillId, userId,
+                        inspectionRoles(namespace, userNsRoles, principal)));
     }
 
     @GetMapping("/{namespace}/{slug}/download")
@@ -75,7 +78,9 @@ public class CliSkillController extends BaseApiController {
             @PathVariable String namespace,
             @PathVariable String slug,
             @RequestParam(required = false) Long skillId,
-            HttpServletRequest request) {
+            HttpServletRequest request,
+            @AuthenticationPrincipal PlatformPrincipal principal) {
+        applyPlatformReadRole(namespace, request, principal);
         return cliSkillAppService.downloadLatest(namespace, slug, skillId, request);
     }
 
@@ -86,7 +91,9 @@ public class CliSkillController extends BaseApiController {
             @PathVariable String slug,
             @PathVariable String version,
             @RequestParam(required = false) Long skillId,
-            HttpServletRequest request) {
+            HttpServletRequest request,
+            @AuthenticationPrincipal PlatformPrincipal principal) {
+        applyPlatformReadRole(namespace, request, principal);
         return cliSkillAppService.downloadVersion(namespace, slug, version, skillId, request);
     }
 
@@ -151,6 +158,35 @@ public class CliSkillController extends BaseApiController {
                 principal.platformRoles(), principal.tokenCapabilities(), ReleaseNote.normalize(changelog),
                 selectedSkillId);
         return ok("response.success.published", result);
+    }
+
+    private Map<Long, NamespaceRole> inspectionRoles(String namespace, Map<Long, NamespaceRole> userNsRoles,
+                                                      PlatformPrincipal principal) {
+        Map<Long, NamespaceRole> roles = userNsRoles != null ? userNsRoles : Map.of();
+        if (isPlatformSkillReader(principal)) {
+            return cliSkillAppService.namespaceRolesForPlatformSkillRead(namespace, roles);
+        }
+        return roles;
+    }
+
+    private java.util.Set<String> platformRoles(PlatformPrincipal principal) {
+        return principal == null || principal.platformRoles() == null
+                ? java.util.Set.of() : principal.platformRoles();
+    }
+
+    private boolean isPlatformSkillReader(PlatformPrincipal principal) {
+        if (principal == null || principal.platformRoles() == null) return false;
+        return principal.platformRoles().contains("SUPER_ADMIN")
+                || principal.platformRoles().contains("SKILL_ADMIN")
+                || principal.platformRoles().contains("USER_ADMIN");
+    }
+
+    private void applyPlatformReadRole(String namespace, HttpServletRequest request, PlatformPrincipal principal) {
+        if (!isPlatformSkillReader(principal)) return;
+        @SuppressWarnings("unchecked")
+        Map<Long, NamespaceRole> current = (Map<Long, NamespaceRole>) request.getAttribute("userNsRoles");
+        request.setAttribute("userNsRoles", inspectionRoles(namespace, current, principal));
+        request.setAttribute("platformRoles", principal.platformRoles());
     }
 
 }

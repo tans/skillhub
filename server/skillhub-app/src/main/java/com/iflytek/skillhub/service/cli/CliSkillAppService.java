@@ -79,9 +79,16 @@ public class CliSkillAppService {
     public record CliSearchResult(List<CliSearchItem> items, long total, int limit) {}
 
     public CliSearchResult search(String q, int limit, String userId, Map<Long, NamespaceRole> userNsRoles) {
-        SkillSearchAppService.SearchResponse response = skillSearchAppService.searchInstallableLatest(
-                q, null, "newest", 0, limit, userId, userNsRoles
-        );
+        return search(q, limit, userId, userNsRoles, Set.of());
+    }
+
+    public CliSearchResult search(String q, int limit, String userId, Map<Long, NamespaceRole> userNsRoles,
+                                  Set<String> platformRoles) {
+        boolean platformSkillReader = isPlatformSkillReader(platformRoles);
+        SkillSearchAppService.SearchResponse response = platformSkillReader
+                ? skillSearchAppService.searchAsSystemAdministrator(q, null, "newest", 0, limit,
+                        List.of(), userId, com.iflytek.skillhub.search.SkillSearchSource.ALL, true)
+                : skillSearchAppService.searchInstallableLatest(q, null, "newest", 0, limit, userId, userNsRoles);
 
         List<CliSearchItem> items = response.items().stream()
                 .map(item -> new CliSearchItem(
@@ -93,6 +100,16 @@ public class CliSkillAppService {
                 .toList();
 
         return new CliSearchResult(items, response.total(), limit);
+    }
+
+    public Map<Long, NamespaceRole> namespaceRolesForPlatformSkillRead(String namespaceSlug,
+                                                                        Map<Long, NamespaceRole> namespaceRoles) {
+        return skillQueryService.namespaceRolesForSystemAdministratorInspection(namespaceSlug, namespaceRoles);
+    }
+
+    private boolean isPlatformSkillReader(Set<String> platformRoles) {
+        return platformRoles != null && (platformRoles.contains("SUPER_ADMIN")
+                || platformRoles.contains("SKILL_ADMIN") || platformRoles.contains("USER_ADMIN"));
     }
 
     public CliResolveResponse resolve(String namespace, String slug, String version, String userId, Map<Long, NamespaceRole> userNsRoles) {

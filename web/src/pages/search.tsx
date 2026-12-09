@@ -3,7 +3,7 @@ import { useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-que
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { Check, Loader2 } from 'lucide-react'
-import { adminApi } from '@/api/client'
+import { namespaceApi } from '@/api/client'
 import type { PagedResponse, SkillSource, SkillSummary } from '@/api/types'
 import { useAuth } from '@/features/auth/use-auth'
 import { MarketSearchControls } from '@/features/search/market-search-controls'
@@ -57,7 +57,8 @@ export function SearchPage() {
   const queryClient = useQueryClient()
   const searchParams = useSearch({ from: '/search' })
   const { isAuthenticated, user, isLoading: isAuthLoading } = useAuth()
-  const isSystemAdministrator = user?.platformRoles?.includes('SUPER_ADMIN') ?? false
+  const isSystemAdministrator = user?.platformRoles?.some(role =>
+    role === 'SUPER_ADMIN' || role === 'SKILL_ADMIN' || role === 'USER_ADMIN') ?? false
   const defaultSource = isSystemAdministrator ? 'all' : 'platform'
   const q = normalizeSearchQuery(searchParams.q || '')
   const namespace = (searchParams.namespace || '').replace(/^@/, '')
@@ -82,11 +83,11 @@ export function SearchPage() {
     queryKey: ['market', 'system-namespaces', viewer],
     enabled: isAuthenticated && isSystemAdministrator,
     queryFn: async () => {
-      const firstPage = await adminApi.getNamespaces({ size: 100 })
+      const firstPage = await namespaceApi.listVisible(0, 100)
       const namespaces = [...firstPage.items]
       const pageCount = Math.ceil(firstPage.total / firstPage.size)
       for (let page = 1; page < pageCount; page += 1) {
-        const result = await adminApi.getNamespaces({ page, size: firstPage.size })
+        const result = await namespaceApi.listVisible(page, firstPage.size)
         namespaces.push(...result.items)
       }
       return namespaces

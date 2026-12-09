@@ -66,7 +66,7 @@ public class NamespacePortalQueryAppService {
     public PageResponse<NamespaceResponse> listNamespaces(Pageable pageable,
                                                           Map<Long, NamespaceRole> userNamespaceRoles,
                                                           Set<String> platformRoles) {
-        if (isSuperAdmin(platformRoles)) {
+        if (canViewAllNamespaces(platformRoles)) {
             return PageResponse.from(namespaceRepository.findByStatus(NamespaceStatus.ACTIVE, pageable)
                     .map(NamespaceResponse::from));
         }
@@ -136,7 +136,7 @@ public class NamespacePortalQueryAppService {
                                           String userId,
                                           Map<Long, NamespaceRole> userNamespaceRoles,
                                           Set<String> platformRoles) {
-        if (isSuperAdmin(platformRoles)) {
+        if (canViewAllNamespaces(platformRoles)) {
             return NamespaceResponse.from(namespaceService.getNamespaceBySlug(slug));
         }
 
@@ -265,5 +265,10 @@ public class NamespacePortalQueryAppService {
 
     private boolean isSuperAdmin(Set<String> platformRoles) {
         return platformRoles != null && platformRoles.contains("SUPER_ADMIN");
+    }
+
+    private boolean canViewAllNamespaces(Set<String> platformRoles) {
+        return platformRoles != null && (platformRoles.contains("SUPER_ADMIN")
+                || platformRoles.contains("SKILL_ADMIN") || platformRoles.contains("USER_ADMIN"));
     }
 }

@@ -24,7 +24,7 @@ public class VisibilityChecker {
 
     public boolean canAccess(Skill skill, String currentUserId, Map<Long, NamespaceRole> userNamespaceRoles, Set<String> platformRoles) {
         Map<Long, NamespaceRole> roles = userNamespaceRoles != null ? userNamespaceRoles : Map.of();
-        if (isSuperAdmin(platformRoles)) {
+        if (hasPlatformSkillRead(platformRoles)) {
             return true;
         }
         if (skill.isHidden()) {
@@ -73,7 +73,8 @@ public class VisibilityChecker {
         return role == NamespaceRole.ADMIN || role == NamespaceRole.OWNER;
     }
 
-    private boolean isSuperAdmin(Set<String> platformRoles) {
-        return platformRoles != null && platformRoles.contains("SUPER_ADMIN");
+    private boolean hasPlatformSkillRead(Set<String> platformRoles) {
+        return platformRoles != null && (platformRoles.contains("SUPER_ADMIN")
+                || platformRoles.contains("SKILL_ADMIN") || platformRoles.contains("USER_ADMIN"));
     }
 }

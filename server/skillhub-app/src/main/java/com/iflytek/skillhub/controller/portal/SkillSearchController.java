@@ -72,8 +72,7 @@ public class SkillSearchController extends BaseApiController {
         int pageSize = parsePositiveInt(size, DEFAULT_SIZE);
         SkillSearchSource searchSource = parseSource(source);
         boolean systemAdministrator = userId != null && principal != null
-                && !"api_token".equals(principal.oauthProvider())
-                && principal.platformRoles() != null && principal.platformRoles().contains("SUPER_ADMIN");
+                && hasPlatformSkillRead(principal.platformRoles());
         SkillSearchAppService.SearchResponse response = systemAdministrator
                 ? skillSearchAppService.searchAsSystemAdministrator(
                         q, namespace, sortBy, pageNumber, pageSize, labels, userId, searchSource)
@@ -104,6 +103,11 @@ public class SkillSearchController extends BaseApiController {
             case "github" -> SkillSearchSource.GITHUB;
             default -> throw new DomainBadRequestException("error.search.source.invalid");
         };
+    }
+
+    private boolean hasPlatformSkillRead(java.util.Set<String> roles) {
+        return roles != null && (roles.contains("SUPER_ADMIN") || roles.contains("SKILL_ADMIN")
+                || roles.contains("USER_ADMIN"));
     }
 
     private String normalizeSort(String sort) {

@@ -263,7 +263,7 @@ public class SkillQueryService {
         Namespace namespace = findNamespace(namespaceSlug);
         Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, skillId, currentUserId);
 
-        boolean systemAdministrator = currentUserId != null && platformRoles.contains("SUPER_ADMIN");
+        boolean systemAdministrator = currentUserId != null && hasPlatformSkillRead(platformRoles);
         if (!systemAdministrator && namespace.getStatus() == com.iflytek.skillhub.domain.namespace.NamespaceStatus.ARCHIVED
                 && !isNamespaceMember(namespace.getId(), currentUserId, userNsRoles)) {
             throw new DomainForbiddenException("error.namespace.archived", namespaceSlug);
@@ -784,7 +784,7 @@ public class SkillQueryService {
             String hash,
             String currentUserId,
             Map<Long, NamespaceRole> userNsRoles) {
-        return resolveVersion(namespaceSlug, skillSlug, version, tag, hash, null, currentUserId, userNsRoles);
+        return resolveVersion(namespaceSlug, skillSlug, version, tag, hash, null, currentUserId, userNsRoles, Set.of());
     }
 
     public ResolvedVersionDTO resolveVersion(
@@ -796,13 +796,26 @@ public class SkillQueryService {
             Long skillId,
             String currentUserId,
             Map<Long, NamespaceRole> userNsRoles) {
+        return resolveVersion(namespaceSlug, skillSlug, version, tag, hash, skillId, currentUserId, userNsRoles, Set.of());
+    }
+
+    public ResolvedVersionDTO resolveVersion(
+            String namespaceSlug,
+            String skillSlug,
+            String version,
+            String tag,
+            String hash,
+            Long skillId,
+            String currentUserId,
+            Map<Long, NamespaceRole> userNsRoles,
+            Set<String> platformRoles) {
         if (version != null && !version.isBlank() && tag != null && !tag.isBlank()) {
             throw new DomainBadRequestException("error.skill.resolve.versionTag.conflict");
         }
 
         Namespace namespace = findNamespace(namespaceSlug);
         Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, skillId, currentUserId);
-        assertPublishedAccessible(namespace, skill, currentUserId, userNsRoles);
+        assertPublishedAccessible(namespace, skill, currentUserId, userNsRoles, platformRoles);
         SkillVersion resolved = resolveVersionEntity(skill, version, tag, hash);
         assertInstallableVersion(resolved, resolved.getVersion());
         String fingerprint = computeFingerprint(resolved);
@@ -1122,13 +1135,17 @@ public class SkillQueryService {
             String currentUserId,
             Map<Long, NamespaceRole> userNsRoles,
             Set<String> platformRoles) {
-        if (namespace.getStatus() == NamespaceStatus.ARCHIVED && !isNamespaceMember(skill.getNamespaceId(), currentUserId, userNsRoles)) {
+        if (namespace.getStatus() == NamespaceStatus.ARCHIVED
+                && !isNamespaceMember(skill.getNamespaceId(), currentUserId, userNsRoles)
+                && !hasPlatformSkillRead(platformRoles)) {
             throw new DomainForbiddenException("error.namespace.archived", namespace.getSlug());
         }
-        if (skill.getStatus() != SkillStatus.ACTIVE && !canManageRestrictedSkill(skill, currentUserId, userNsRoles)) {
+        if (skill.getStatus() != SkillStatus.ACTIVE && !hasPlatformSkillRead(platformRoles)
+                && !canManageRestrictedSkill(skill, currentUserId, userNsRoles)) {
             throw VisibilityChecker.readDenied(skill, visibilityChecker.isDepartedOwner(skill, currentUserId));
         }
-        if (skill.isHidden() && !canManageRestrictedSkill(skill, currentUserId, userNsRoles)) {
+        if (skill.isHidden() && !hasPlatformSkillRead(platformRoles)
+                && !canManageRestrictedSkill(skill, currentUserId, userNsRoles)) {
             throw VisibilityChecker.readDenied(skill, visibilityChecker.isDepartedOwner(skill, currentUserId));
         }
         if (!visibilityChecker.canAccess(skill, currentUserId, userNsRoles, platformRoles)) {
@@ -1160,6 +1177,11 @@ public class SkillQueryService {
         return role == NamespaceRole.ADMIN
                 || role == NamespaceRole.OWNER
                 || visibilityChecker.canReadAsOwner(skill, currentUserId);
+    }
+
+    private boolean hasPlatformSkillRead(Set<String> platformRoles) {
+        return platformRoles != null && (platformRoles.contains("SUPER_ADMIN")
+                || platformRoles.contains("SKILL_ADMIN") || platformRoles.contains("USER_ADMIN"));
     }
 
     private boolean canSubmitPromotion(

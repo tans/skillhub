@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.controller.cli;
 
 import com.iflytek.skillhub.controller.BaseApiController;
+import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.dto.ApiResponse;
 import com.iflytek.skillhub.dto.ApiResponseFactory;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 import java.util.Map;
 
@@ -40,15 +42,23 @@ public class CliNamespaceController extends BaseApiController {
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "100") int limit,
             @RequestAttribute(value = "userId", required = false) String userId,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+            @AuthenticationPrincipal PlatformPrincipal principal) {
         int page = parseCursor(cursor);
         int normalizedLimit = Math.min(Math.max(limit, 1), MAX_LIMIT);
+        Map<Long, NamespaceRole> roles = userNsRoles != null ? userNsRoles : Map.of();
+        if (principal != null && principal.platformRoles() != null
+                && (principal.platformRoles().contains("SUPER_ADMIN")
+                || principal.platformRoles().contains("SKILL_ADMIN")
+                || principal.platformRoles().contains("USER_ADMIN"))) {
+            roles = cliSkillAppService.namespaceRolesForPlatformSkillRead(namespace, roles);
+        }
         return ok("response.success.read", cliSkillAppService.listNamespaceSkills(
                 namespace,
                 page,
                 normalizedLimit,
                 userId,
-                userNsRoles
+                roles
         ));
     }
 
