@@ -2100,6 +2100,9 @@
     "starCountTag": "즐겨찾기 {{value}}개"
   },
   "adminUsers": {
+    "setPassword": "새 비밀번호 설정",
+    "setPasswordDescription": "{{username}}의 새 로컬 로그인 비밀번호를 설정합니다. 저장 즉시 적용됩니다.",
+    "setPasswordSuccess": "새 비밀번호를 저장했습니다",
     "title": "사용자 관리",
     "subtitle": "플랫폼 사용자와 권한을 관리하세요",
     "searchLabel": "사용자 검색",

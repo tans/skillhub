@@ -2643,6 +2643,14 @@ export const adminApi = {
     })
   },
 
+  async setUserPassword(userId: string, newPassword: string): Promise<void> {
+    await fetchJson<void>(`/api/v1/admin/users/${encodeURIComponent(userId)}/password`, {
+      method: 'PUT',
+      headers: getCsrfHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ newPassword }),
+    })
+  },
+
   async triggerPasswordReset(userId: string): Promise<void> {
     await fetchJson<void>(`/api/v1/admin/users/${userId}/password-reset`, {
       method: 'POST',

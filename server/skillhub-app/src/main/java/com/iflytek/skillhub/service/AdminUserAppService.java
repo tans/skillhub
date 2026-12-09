@@ -127,6 +127,18 @@ public class AdminUserAppService {
     }
 
     @Transactional
+    public void requirePasswordAdministrationAccess(String userId, Set<String> actorPlatformRoles) {
+        UserAccount user = userAccountRepository.findLockedFreshById(userId)
+                .orElseThrow(() -> new DomainNotFoundException("error.admin.user.notFound", userId));
+        rejectSystemAccountMutation(user);
+        if (!actorPlatformRoles.contains(SUPER_ADMIN_ROLE)
+                && userRoleBindingRepository.findByUserId(userId).stream()
+                    .anyMatch(binding -> SUPER_ADMIN_ROLE.equals(binding.getRole().getCode()))) {
+            throw new DomainForbiddenException("error.forbidden");
+        }
+    }
+
+    @Transactional
     public AdminUserMutationResponse updateUserStatus(String userId, String status) {
         // Same lock order as email sending authorization, so disabling wins before authorization or follows it.
         emailPolicy.lockCurrent();

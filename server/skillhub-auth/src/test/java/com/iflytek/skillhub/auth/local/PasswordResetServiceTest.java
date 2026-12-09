@@ -190,6 +190,7 @@ class PasswordResetServiceTest {
         );
 
         given(userAccountRepository.findByEmailIgnoreCase("alice@example.com")).willReturn(Optional.of(user));
+        given(userAccountRepository.findLockedFreshById(user.getId())).willReturn(Optional.of(user));
         given(resetRequestRepository.findByUserIdAndConsumedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
                 anyString(), any(Instant.class))
         ).willReturn(List.of(request));
@@ -224,6 +225,7 @@ class PasswordResetServiceTest {
         );
 
         given(userAccountRepository.findByEmailIgnoreCase("alice@example.com")).willReturn(Optional.of(user));
+        given(userAccountRepository.findLockedFreshById(user.getId())).willReturn(Optional.of(user));
         given(resetRequestRepository.findByUserIdAndConsumedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
                 anyString(), any(Instant.class))
         ).willReturn(List.of(request));

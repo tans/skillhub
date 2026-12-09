@@ -126,6 +126,20 @@ public class PasswordResetService {
         sendVerificationCodeEmail(user.getEmail(), code, true);
     }
 
+    @Transactional
+    public void adminSetPassword(String userId, String adminUserId, String newPassword) {
+        authSettings.requirePasswordLogin();
+        UserAccount user = userAccountRepository.findLockedFreshById(userId)
+                .orElseThrow(() -> new AuthFlowException(HttpStatus.NOT_FOUND, "error.admin.user.notFound", userId));
+        if (user.isSystemAccount() || user.getStatus() != UserStatus.ACTIVE || user.getMergedToUserId() != null) {
+            throw new AuthFlowException(HttpStatus.BAD_REQUEST, "error.auth.password.reset.not.eligible");
+        }
+
+        replacePassword(userId, newPassword);
+        invalidatePendingRequests(userId, Instant.now());
+        log.info("Administrator set local password [actorUserId={}, targetUserId={}]", adminUserId, userId);
+    }
+
     /**
      * Verifies a code and updates the local credential password.
      */
@@ -137,6 +151,9 @@ public class PasswordResetService {
         UserAccount user = findUserByEmail(normalizedEmail)
                 .orElseThrow(() -> new AuthFlowException(HttpStatus.BAD_REQUEST, "error.auth.password.reset.invalid.code"));
 
+        userAccountRepository.findLockedFreshById(user.getId())
+                .orElseThrow(() -> new AuthFlowException(HttpStatus.BAD_REQUEST, "error.auth.password.reset.invalid.code"));
+
         List<PasswordResetRequest> pendingRequests = resetRequestRepository
                 .findByUserIdAndConsumedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(user.getId(), Instant.now());
 
@@ -145,23 +162,26 @@ public class PasswordResetService {
                 .findFirst()
                 .orElseThrow(() -> new AuthFlowException(HttpStatus.BAD_REQUEST, "error.auth.password.reset.invalid.code"));
 
-        var passwordErrors = passwordPolicyValidator.validate(newPassword);
-        if (!passwordErrors.isEmpty()) {
-            throw new AuthFlowException(HttpStatus.BAD_REQUEST, passwordErrors.getFirst());
-        }
-
-        LocalCredential credential = credentialRepository.findByUserId(user.getId())
-                .orElseThrow(() -> new AuthFlowException(HttpStatus.BAD_REQUEST, "error.auth.password.reset.no.credential"));
-
-        credential.setPasswordHash(passwordEncoder.encode(newPassword));
-        credential.setFailedAttempts(0);
-        credential.setLockedUntil(null);
-        credentialRepository.save(credential);
+        replacePassword(user.getId(), newPassword);
 
         Instant now = Instant.now();
         matchedRequest.markConsumed(now);
         resetRequestRepository.save(matchedRequest);
         invalidatePendingRequests(user.getId(), now);
+    }
+
+    private void replacePassword(String userId, String newPassword) {
+        var passwordErrors = passwordPolicyValidator.validate(newPassword);
+        if (!passwordErrors.isEmpty()) {
+            throw new AuthFlowException(HttpStatus.BAD_REQUEST, passwordErrors.getFirst());
+        }
+
+        LocalCredential credential = credentialRepository.findByUserId(userId)
+                .orElseThrow(() -> new AuthFlowException(HttpStatus.BAD_REQUEST, "error.auth.password.reset.no.credential"));
+        credential.setPasswordHash(passwordEncoder.encode(newPassword));
+        credential.setFailedAttempts(0);
+        credential.setLockedUntil(null);
+        credentialRepository.save(credential);
     }
 
     private void invalidatePendingRequests(String userId, Instant now) {

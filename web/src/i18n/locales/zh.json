@@ -2110,6 +2110,9 @@
     "starCountTag": "{{value}} 个星标"
   },
   "adminUsers": {
+    "setPassword": "设置新密码",
+    "setPasswordDescription": "为 {{username}} 设置新的本地登录密码，保存后立即生效。",
+    "setPasswordSuccess": "新密码已设置",
     "title": "用户管理",
     "subtitle": "管理平台用户和权限",
     "searchLabel": "搜索用户",

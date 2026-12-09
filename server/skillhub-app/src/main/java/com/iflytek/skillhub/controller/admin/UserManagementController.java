@@ -13,6 +13,9 @@ import com.iflytek.skillhub.dto.PageResponse;
 import com.iflytek.skillhub.exception.UnauthorizedException;
 import com.iflytek.skillhub.service.AdminUserAppService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -92,4 +95,25 @@ public class UserManagementController extends BaseApiController {
         passwordResetService.adminTriggerPasswordReset(userId, principal.userId());
         return ok("response.auth.password.reset.requested", null);
     }
+    @PutMapping("/{userId}/password")
+    @PreAuthorize("hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')")
+    @Transactional
+    public ApiResponse<Void> setPassword(@PathVariable String userId,
+                                        @AuthenticationPrincipal PlatformPrincipal principal,
+                                        @Valid @RequestBody SetPasswordRequest request) {
+        if (principal == null) {
+            throw new UnauthorizedException("error.auth.required");
+        }
+        if (principal.tokenCapabilities() != null) {
+            throw new AccessDeniedException("Browser session required");
+        }
+        adminUserAppService.requirePasswordAdministrationAccess(userId, principal.platformRoles());
+        passwordResetService.adminSetPassword(userId, principal.userId(), request.newPassword());
+        return ok("response.auth.password.reset.confirmed", null);
+    }
+
+    public record SetPasswordRequest(
+            @NotBlank(message = "{validation.auth.local.newPassword.notBlank}") String newPassword
+    ) {}
+
 }

@@ -2114,6 +2114,9 @@
     "starCountTag": "{{value}} stars"
   },
   "adminUsers": {
+    "setPassword": "Set new password",
+    "setPasswordDescription": "Set a new local sign-in password for {{username}}. It takes effect immediately.",
+    "setPasswordSuccess": "New password saved",
     "title": "User Management",
     "subtitle": "Manage platform users and permissions",
     "searchLabel": "Search users",

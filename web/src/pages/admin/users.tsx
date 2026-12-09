@@ -28,6 +28,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog'
+import { adminApi } from '@/api/client'
+import { toast } from '@/shared/lib/toast'
 import { Label } from '@/shared/ui/label'
 import { CopyButton } from '@/shared/components/copy-button'
 import {
@@ -60,6 +62,10 @@ export function AdminUsersPage() {
   const [statusFilter, setStatusFilter] = useState<string>('')
   const [page, setPage] = useState(0)
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null)
+  const [passwordUser, setPasswordUser] = useState<AdminUser | null>(null)
+  const [newPassword, setNewPassword] = useState('')
+  const [passwordError, setPasswordError] = useState('')
+  const [savingPassword, setSavingPassword] = useState(false)
   const [roleDialogOpen, setRoleDialogOpen] = useState(false)
   const [newRole, setNewRole] = useState('')
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false)
@@ -119,6 +125,29 @@ export function AdminUsersPage() {
     setSelectedUser(user)
     setActionType('reset')
     setConfirmDialogOpen(true)
+  }
+
+  const closePasswordDialog = () => {
+    setPasswordUser(null)
+    setNewPassword('')
+    setPasswordError('')
+  }
+
+  const savePassword = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!passwordUser || savingPassword || !newPassword.trim()) return
+
+    setSavingPassword(true)
+    setPasswordError('')
+    try {
+      await adminApi.setUserPassword(passwordUser.userId, newPassword)
+      closePasswordDialog()
+      toast.success(t('adminUsers.setPasswordSuccess'))
+    } catch (error) {
+      setPasswordError(error instanceof Error ? error.message : t('security.defaultError'))
+    } finally {
+      setSavingPassword(false)
+    }
   }
 
   const confirmRoleChange = async () => {
@@ -290,6 +319,11 @@ export function AdminUsersPage() {
                             {t('adminUsers.enable')}
                           </Button>
                         )}
+                        {user.status === 'ACTIVE' && (
+                          <Button variant="outline" size="sm" onClick={() => setPasswordUser(user)}>
+                            {t('adminUsers.setPassword')}
+                          </Button>
+                        )}
                         <Button data-analytics-id="admin.user.password.reset"
                           variant="outline"
                           size="sm"
@@ -372,6 +406,36 @@ export function AdminUsersPage() {
               {t('dialog.confirm')}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={passwordUser !== null} onOpenChange={open => {
+        if (!open && !savingPassword) closePasswordDialog()
+      }}>
+        <DialogContent>
+          <form onSubmit={savePassword} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle>{t('adminUsers.setPassword')}</DialogTitle>
+              <DialogDescription>
+                {t('adminUsers.setPasswordDescription', { username: passwordUser?.username })}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2">
+              <Label htmlFor="admin-new-password">{t('security.newPassword')}</Label>
+              <Input id="admin-new-password" type="password" autoComplete="new-password"
+                maxLength={128} required value={newPassword} disabled={savingPassword}
+                onChange={event => setNewPassword(event.target.value)} />
+              {passwordError && <p role="alert" className="text-sm text-destructive">{passwordError}</p>}
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={savingPassword} onClick={closePasswordDialog}>
+                {t('dialog.cancel')}
+              </Button>
+              <Button type="submit" disabled={savingPassword || !newPassword.trim()}>
+                {t('dialog.confirm')}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

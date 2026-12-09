@@ -12,7 +12,7 @@
 
 | 功能 | 官方基础与下游差异 | 当前决策与替换条件 |
 | --- | --- | --- |
-| 用户与空间管理后台 | 复用官方管理接口和角色模型。下游提供 `/admin` 统一入口，整合用户管理、空间创建和成员管理，用户管理员和超级管理员按原有权限访问。详见[管理后台说明](deploy/minapp/ADMIN.md)和[实现提交](https://github.com/tans/skillhub/commit/f24ba6cc)。 | 保留入口和现有管理操作。官方后台具备同等入口、操作和权限边界时，优先回归官方页面。 |
+| 用户与空间管理后台 | 复用官方管理接口和角色模型。下游提供 `/admin` 统一入口，整合用户管理、空间创建和成员管理，用户管理员和超级管理员可在用户管理中直接设置现有本地账号的新密码，超级管理员账号由同级管理员管理。详见[管理后台说明](deploy/minapp/ADMIN.md)和[实现提交](https://github.com/tans/skillhub/commit/f24ba6cc)。 | 保留入口和现有管理操作。官方后台具备同等入口、操作和权限边界时，优先回归官方页面。 |
 | 市场按空间筛选与系统管理员全站查看 | 官方搜索支持命名空间参数，下游给登录用户增加「已加入空间」下拉，选项来自 `GET /api/web/me/namespaces`，所选空间仍走现有搜索参数。未登录时不展示此下拉。系统管理员按现有平台角色查看全部空间和技能，含私有及未编入市场索引的技能。空间成员和写权限仍按实际归属计算。实现位于 `web/src/pages/search.tsx`、`web/src/features/search/market-search-controls.tsx`，回归用例在 `web/src/pages/search.test.tsx`。详见[实现提交](https://github.com/tans/skillhub/commit/de27ff50)。 | 保留。上游同步和 Web 发布均核对登录状态下的空间选项、筛选、保留其他条件及清除行为。官方筛选能覆盖这些行为时，复用官方控件。 |
 | 游客技能发布引导 | 公共 `/publish-guide` 页面介绍 skicli、`@global/skillhub-publish` 和人工审核，提供不含凭证的可复制提示词。游客助手固定要求 `global` / `PUBLIC`，并说明扫描和审核状态。 | 保留账号发布与游客代提交两条路径的边界；不要把 helper 凭证放进页面、提示词或 analytics。核对游客流程默认 `global`，且结果说明待审不等于发布。 |
 | 已永久删除的内置技能不再导入 | 官方支持内置技能初始化及永久删除。下游初始化用 PostgreSQL JSONB 包含查询精确匹配永久删除审计记录中的空间 ID 和 slug，跳过曾删除的内置技能。详见[原实现提交](https://github.com/tans/skillhub/commit/cd96d8f5)。 | 保留。若官方提供等效的持久标记或跳过机制，先核对已删除技能的历史兼容，再删除下游判断。 |
