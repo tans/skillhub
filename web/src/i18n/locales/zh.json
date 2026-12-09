@@ -5284,6 +5284,33 @@
     "fromPrefix": "来自",
     "toPrefix": "交给"
   },
+  "staticReview": {
+    "title": "TRACE 静态评测报告",
+    "method": "按版本检查 SKILL.md 中的文档信号。各维度满分 5 分，总分为五维平均值，供人工审核参考。",
+    "overall": "综合评分",
+    "present": "已检出",
+    "missing": "未检出",
+    "empty": "当前版本暂无 TRACE 静态评测记录。新上传的版本会自动评测。",
+    "dimensions": {
+      "trust": "可信度",
+      "reliability": "可靠性",
+      "adaptability": "适用性",
+      "convention": "规范性",
+      "effectiveness": "有效性"
+    },
+    "checks": {
+      "boundaries": "适用边界",
+      "confirmation": "权限或确认说明",
+      "steps": "编号操作步骤",
+      "failure": "异常处理说明",
+      "inputs": "输入或前置条件",
+      "examples": "使用示例",
+      "skillMd": "根目录 SKILL.md",
+      "headings": "标题结构",
+      "description": "技能描述",
+      "outputs": "输出或预期结果"
+    }
+  },
   "skillEval": {
     "title": "评估",
     "maintainersOnly": "评估工作区仅对技能维护者和管理员开放。",

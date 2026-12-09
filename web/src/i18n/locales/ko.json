@@ -5284,6 +5284,33 @@
     "fromPrefix": "보낸 사람",
     "toPrefix": "받는 사람"
   },
+  "staticReview": {
+    "title": "TRACE 정적 평가",
+    "method": "이 버전의 SKILL.md 문서 항목을 검사합니다. 각 항목은 5점 만점이며 종합 점수는 다섯 영역의 평균입니다.",
+    "overall": "종합 점수",
+    "present": "발견",
+    "missing": "미발견",
+    "empty": "이 버전에는 TRACE 평가가 없습니다. 새 업로드는 자동으로 평가합니다.",
+    "dimensions": {
+      "trust": "신뢰성",
+      "reliability": "안정성",
+      "adaptability": "적응성",
+      "convention": "규범성",
+      "effectiveness": "효과성"
+    },
+    "checks": {
+      "boundaries": "적용 범위",
+      "confirmation": "권한 또는 확인",
+      "steps": "번호가 있는 단계",
+      "failure": "오류 처리",
+      "inputs": "입력 또는 전제 조건",
+      "examples": "사용 예시",
+      "skillMd": "루트 SKILL.md",
+      "headings": "제목 구조",
+      "description": "스킬 설명",
+      "outputs": "출력 또는 예상 결과"
+    }
+  },
   "skillEval": {
     "title": "평가",
     "maintainersOnly": "평가 작업 공간은 스킬 유지보수 담당자와 관리자만 사용할 수 있습니다.",

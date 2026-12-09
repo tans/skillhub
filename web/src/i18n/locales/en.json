@@ -5290,6 +5290,33 @@
     "fromPrefix": "From",
     "toPrefix": "To"
   },
+  "staticReview": {
+    "title": "TRACE static evaluation",
+    "method": "Checks documentation signals in this version’s SKILL.md. Each dimension is scored out of 5. The overall score averages the five dimensions for human review.",
+    "overall": "Overall score",
+    "present": "Detected",
+    "missing": "Missing",
+    "empty": "This version has no TRACE evaluation. New uploads are evaluated automatically.",
+    "dimensions": {
+      "trust": "Trust",
+      "reliability": "Reliability",
+      "adaptability": "Adaptability",
+      "convention": "Convention",
+      "effectiveness": "Effectiveness"
+    },
+    "checks": {
+      "boundaries": "Scope and limits",
+      "confirmation": "Permissions or confirmation",
+      "steps": "Numbered steps",
+      "failure": "Error handling",
+      "inputs": "Inputs or prerequisites",
+      "examples": "Usage examples",
+      "skillMd": "Root SKILL.md",
+      "headings": "Heading structure",
+      "description": "Skill description",
+      "outputs": "Outputs or expected results"
+    }
+  },
   "skillEval": {
     "title": "Eval",
     "maintainersOnly": "The evaluation workspace is available to skill maintainers and administrators.",

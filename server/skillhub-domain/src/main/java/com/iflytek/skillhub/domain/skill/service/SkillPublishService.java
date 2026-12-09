@@ -30,6 +30,7 @@ import com.iflytek.skillhub.domain.skill.*;
 import com.iflytek.skillhub.domain.skill.metadata.ComplianceMetadataService;
 import com.iflytek.skillhub.domain.skill.metadata.ComplianceSnapshot;
 import com.iflytek.skillhub.domain.skill.metadata.SkillMetadata;
+import com.iflytek.skillhub.domain.skill.metadata.SkillStaticEvaluation;
 import com.iflytek.skillhub.domain.skill.metadata.SkillMetadataParser;
 import com.iflytek.skillhub.domain.skill.validation.PackageEntry;
 import com.iflytek.skillhub.domain.skill.validation.PrePublishValidator;
@@ -1152,7 +1153,7 @@ public class SkillPublishService {
                     java.util.UUID.randomUUID(), skill.getId(), version.getId(), namespace.getId(),
                     namespace.getSlug(), skill.getSlug(), version.getVersion(), publisherId,
                     version.getStatus().name(), sha256Text(version.getManifestJson()),
-                    !securityScanService.isEnabled(), currentTime()));
+                    !securityScanService.isEnabled(), currentTime(), SkillStaticEvaluation.assess(metadata, entries)));
         }
 
         // 13. Return identifiers for the created version

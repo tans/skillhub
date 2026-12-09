@@ -1,6 +1,12 @@
 # SkillHub upload evaluation automation
 
-This adds an optional upload-to-evaluation path to the existing version-scoped Skill Eval V1.
+This extends the existing version-scoped Skill Eval V1 with a TRACE-inspired static documentation review and an optional Multica upload hook.
+
+## Static review
+
+At upload time SkillHub checks the submitted metadata and `SKILL.md` text for documentation signals covering Trust, Reliability, Adaptability, Convention and Effectiveness. Each present signal contributes evenly to its dimension score out of 5. The overall score is the mean of the five dimensions. The report records the rubric ID (`trace-static-v1`) and every individual signal so future rubrics can add their own versioned data. This check does not execute package content and does not establish runtime quality, safety or publication eligibility. It is a triage aid for a human reviewer.
+
+The Eval tab renders a five-axis overview, per-dimension scores and individual detected/missing signals. The static report is stored in the same extensible JSON report as later Skill and Harness evaluations.
 
 ## Flow
 
@@ -41,6 +47,12 @@ Example callback body:
 }
 ```
 
+## Multica automation
+
+The workspace has an active `create_issue` autopilot for uploaded Skill static reviews, assigned to the DSH runner in the SkillHub project. Its generic webhook trigger is labeled `skillhub-upload-static-eval`. Configure the SkillHub hook endpoint using the Multica server base URL and that trigger's private token URL. The token is available from the Multica autopilot trigger configuration and must remain in secret storage.
+
+The autopilot creates a visible review issue per event and asks the runner to use only the static report payload. It must not execute uploaded code or treat heuristic signal matches as a certification. Delivery uses `Idempotency-Key: eventId`. The static report is already persisted in SkillHub and displayed in the Eval tab. For this first version, the runner posts its human-review summary to the Multica issue. The signed result callback remains available for future Harness evaluations.
+
 ## Configuration
 
 Set these environment variables on SkillHub to enable hook dispatch:
@@ -52,7 +64,7 @@ SKILLHUB_SKILL_EVAL_HOOK_RESULT_ENDPOINT=https://skillhub.example.com/api/v1/ski
 SKILLHUB_SKILL_EVAL_HOOK_SIGNING_SECRET=<at least 32 random characters>
 ```
 
-The same secret must be provided only to the Harness runner for callback signing. Keep the Multica webhook URL and secret in deployment secret storage. Create the Multica autopilot in `create_issue` mode and assign it to the Harness runner. Its description should tell the runner to load the referenced version-scoped evaluation Skill, suite and any additional evaluation Skills from the trigger payload/project configuration, then report through `resultEndpoint`.
+Keep the Multica webhook URL and signing secret in deployment secret storage. The production SkillHub backend must be upgraded with the Jai migration before these settings can take effect. The first static-review autopilot uses the payload's precomputed documentation signals and creates a human-review issue. Later Harness autopilots may load version-scoped evaluation Skills and suites from their project configuration and report through `resultEndpoint`. Provide the signing secret to a callback runner only when that runner is configured to call the result endpoint.
 
 Suggested Multica autopilot description:
 

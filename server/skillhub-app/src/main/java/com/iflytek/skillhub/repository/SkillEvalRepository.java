@@ -7,6 +7,7 @@ import com.iflytek.skillhub.domain.event.SkillEvaluationRequestedEvent;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -60,22 +61,21 @@ public class SkillEvalRepository {
         jdbc.update("""
                 INSERT INTO skill_eval_run(event_id, skill_id, version_id, namespace_id, namespace_slug,
                     skill_slug, skill_version, version_status, manifest_sha256, submitted_by,
-                    hook_ready, hook_last_error_code)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    hook_ready, hook_last_error_code, report)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb))
                 ON CONFLICT (event_id) DO NOTHING
                 """, event.eventId(), event.skillId(), event.versionId(), event.namespaceId(),
                 event.namespaceSlug(), event.skillSlug(), event.version(), event.versionStatus(),
-                event.manifestSha256(), event.submittedBy(), event.ready(), hookEnabled ? null : "HOOK_DISABLED");
+                event.manifestSha256(), event.submittedBy(), event.ready(), hookEnabled ? null : "HOOK_DISABLED",
+                encode(Map.of("staticReview", event.staticReview())));
     }
 
     public void markReady(long versionId) {
         jdbc.update("""
                 UPDATE skill_eval_run SET hook_ready = TRUE,
-                    status = CASE WHEN status = 'SKIPPED' AND hook_last_error_code IN
-                        ('SECURITY_SCAN_FAILED', 'SECURITY_SCAN_UNSAFE') THEN 'PENDING' ELSE status END,
-                    summary = CASE WHEN status = 'SKIPPED' AND hook_last_error_code IN
-                        ('SECURITY_SCAN_FAILED', 'SECURITY_SCAN_UNSAFE') THEN NULL ELSE summary END,
-                    hook_last_error_code = CASE WHEN hook_last_error_code = 'HOOK_DISABLED' THEN hook_last_error_code ELSE NULL END,
+                    status = CASE WHEN status = 'SKIPPED' AND hook_ready = FALSE THEN 'PENDING' ELSE status END,
+                    summary = CASE WHEN status = 'SKIPPED' AND hook_ready = FALSE THEN NULL ELSE summary END,
+                    finished_at = CASE WHEN status = 'SKIPPED' AND hook_ready = FALSE THEN NULL ELSE finished_at END,
                     updated_at = now()
                 WHERE version_id = ?
                 """, versionId);
@@ -84,7 +84,7 @@ public class SkillEvalRepository {
     public void blockRun(long versionId, String reasonCode) {
         jdbc.update("""
                 UPDATE skill_eval_run SET status = 'SKIPPED', summary = ?, finished_at = now(), updated_at = now()
-                WHERE version_id = ? AND status = 'PENDING'
+                WHERE version_id = ? AND status = 'PENDING' AND hook_ready = FALSE
                 """, reasonCode, versionId);
     }
 
@@ -114,6 +114,7 @@ public class SkillEvalRepository {
         return jdbc.query("""
                 WITH picked AS (
                     SELECT event_id FROM skill_eval_run WHERE hook_ready = TRUE AND hook_delivered_at IS NULL
+                      AND hook_last_error_code IS DISTINCT FROM 'HOOK_DISABLED'
                       AND hook_next_attempt_at <= ? AND (hook_claimed_until IS NULL OR hook_claimed_until < ?)
                     ORDER BY hook_next_attempt_at, created_at LIMIT ? FOR UPDATE SKIP LOCKED
                 )
@@ -122,12 +123,13 @@ public class SkillEvalRepository {
                 FROM picked WHERE r.event_id = picked.event_id
                 RETURNING r.event_id, r.skill_id, r.version_id, r.namespace_id, r.namespace_slug,
                     r.skill_slug, r.skill_version, r.version_status, r.manifest_sha256, r.submitted_by,
-                    r.created_at, r.hook_attempts
+                    r.created_at, r.hook_attempts, r.report -> 'staticReview' AS static_review
                 """, (rs, n) -> new HookRun(rs.getObject("event_id", UUID.class), rs.getLong("skill_id"),
                     rs.getLong("version_id"), rs.getLong("namespace_id"), rs.getString("namespace_slug"),
                     rs.getString("skill_slug"), rs.getString("skill_version"), rs.getString("version_status"),
                     rs.getString("manifest_sha256"), rs.getString("submitted_by"),
-                    rs.getTimestamp("created_at").toInstant(), rs.getInt("hook_attempts")), Timestamp.from(now), Timestamp.from(now),
+                    rs.getTimestamp("created_at").toInstant(), rs.getInt("hook_attempts"),
+                    decode(rs.getString("static_review"), JsonNode.class)), Timestamp.from(now), Timestamp.from(now),
                 batchSize, Timestamp.from(now.plusSeconds(30)));
     }
 
@@ -150,7 +152,8 @@ public class SkillEvalRepository {
                     suite_version = COALESCE(?, suite_version), agent_id = COALESCE(?, agent_id),
                     runtime_id = COALESCE(?, runtime_id), model = COALESCE(?, model), score = COALESCE(?, score),
                     summary = COALESCE(?, summary), multica_issue_id = COALESCE(?, multica_issue_id),
-                    report = CASE WHEN ?::jsonb = '{}'::jsonb THEN report ELSE ?::jsonb END,
+                    report = CASE WHEN ?::jsonb = '{}'::jsonb THEN report
+                        ELSE (?::jsonb - 'staticReview') || jsonb_strip_nulls(jsonb_build_object('staticReview', report -> 'staticReview')) END,
                     started_at = COALESCE(?, started_at), finished_at = COALESCE(?, finished_at), updated_at = now()
                 WHERE event_id = ? AND (status = ?
                     OR (status = 'PENDING' AND ? IN ('RUNNING', 'PASSED', 'FAILED', 'ERROR', 'SKIPPED'))
@@ -183,7 +186,7 @@ public class SkillEvalRepository {
 
     public record HookRun(UUID eventId, Long skillId, Long versionId, Long namespaceId, String namespaceSlug,
                           String skillSlug, String version, String versionStatus, String manifestSha256,
-                          String submittedBy, Instant createdAt, int attempts) {}
+                          String submittedBy, Instant createdAt, int attempts, JsonNode staticReview) {}
 
     private String encode(Object value) {
         try { return mapper.writeValueAsString(value); }
@@ -191,6 +194,7 @@ public class SkillEvalRepository {
     }
 
     private <T> T decode(String value, Class<T> type) {
+        if (value == null) return null;
         try { return mapper.readValue(value, type); }
         catch (Exception e) { throw new IllegalStateException("Cannot decode evaluation", e); }
     }

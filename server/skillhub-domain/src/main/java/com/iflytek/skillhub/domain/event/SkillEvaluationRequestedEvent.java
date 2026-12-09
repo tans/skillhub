@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.domain.event;
 
+import com.iflytek.skillhub.domain.skill.metadata.SkillStaticEvaluation;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -15,5 +16,6 @@ public record SkillEvaluationRequestedEvent(
         String versionStatus,
         String manifestSha256,
         boolean ready,
-        Instant occurredAt) {
+        Instant occurredAt,
+        SkillStaticEvaluation staticReview) {
 }
