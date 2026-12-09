@@ -127,6 +127,7 @@ from pathlib import Path
 import sys
 
 source_path, runtime_path, revision, image, image_id = map(Path, sys.argv[1:])
+runtime = json.loads(runtime_path.read_text())
 record = {
     "public_urls": ["https://skillhub.minapp.xin", "https://jie-skills.minapp.xin"],
     "web": {
@@ -135,11 +136,10 @@ record = {
         "image_id": str(image_id),
         "verified_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     },
-    "server_image": "skillhub-minapp-server:8982d85-direct",
+    "server_image": runtime["server_release"]["image"],
     "database_and_storage": "existing persistent production volumes",
 }
 source_path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n")
-runtime = json.loads(runtime_path.read_text())
 runtime["web_release"] = record["web"]
 runtime_path.write_text(json.dumps(runtime, ensure_ascii=False, indent=2) + "\n")
 PY

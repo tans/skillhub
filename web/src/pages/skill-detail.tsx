@@ -1060,7 +1060,7 @@ export function SkillDetailPage() {
             <TabsTrigger data-analytics-id="skill.instructions.tab" value="instructions">{t('skillDetail.tabInstructions')}</TabsTrigger>
             <TabsTrigger data-analytics-id="skill.files.tab" value="files">{t('skillDetail.tabFiles')}</TabsTrigger>
             <TabsTrigger data-analytics-id="skill.versions.tab" value="versions">{t('skillDetail.tabVersions')}</TabsTrigger>
-            {user && (skill.canManageLifecycle || hasRole('SUPER_ADMIN') || hasRole('SKILL_ADMIN')) && selectedVersionEntry && !unavailableVersion && <TabsTrigger value="eval">{t('skillEval.title')}</TabsTrigger>}
+            <TabsTrigger value="eval">{t('skillEval.title')}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="readme" className="mt-6">
@@ -1142,9 +1142,17 @@ export function SkillDetailPage() {
             )}
           </TabsContent>
 
-          {user && (skill.canManageLifecycle || hasRole('SUPER_ADMIN') || hasRole('SKILL_ADMIN')) && selectedVersionEntry && !unavailableVersion && <TabsContent value="eval" className="mt-6">
-            <SkillEvalPanel key={String(selectedVersionEntry.id)} skillId={String(skill.id)} versionId={String(selectedVersionEntry.id)} actorId={String(user.userId)} />
-          </TabsContent>}
+          <TabsContent value="eval" className="mt-6">
+            {user && (skill.canManageLifecycle || hasRole('SUPER_ADMIN') || hasRole('SKILL_ADMIN')) ? (
+              selectedVersionEntry && !unavailableVersion ? (
+                <SkillEvalPanel key={String(selectedVersionEntry.id)} skillId={String(skill.id)} versionId={String(selectedVersionEntry.id)} actorId={String(user.userId)} />
+              ) : (
+                <p className="text-sm text-muted-foreground">{t('skillDetail.noVersions')}</p>
+              )
+            ) : (
+              <p className="text-sm text-muted-foreground">{t('skillEval.maintainersOnly')}</p>
+            )}
+          </TabsContent>
 
           <TabsContent value="versions" className="mt-6">
             <Card className="p-6">

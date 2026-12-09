@@ -5289,6 +5289,7 @@
   },
   "skillEval": {
     "title": "Eval",
+    "maintainersOnly": "The evaluation workspace is available to skill maintainers and administrators.",
     "notice": "Private, maintainer-submitted results. Not a platform certification.",
     "automationNotice": "Uploading a version creates a tracked evaluation run. After the security scan passes, Multica can dispatch any configured evaluation Skill and Harness runner. Results and extensible report sections appear here.",
     "definition": "Test cases",

@@ -5283,6 +5283,7 @@
   },
   "skillEval": {
     "title": "评估",
+    "maintainersOnly": "评估工作区仅对技能维护者和管理员开放。",
     "notice": "仅维护者可见；结果由维护者提交，不代表平台认证。",
     "automationNotice": "上传版本后会创建可追踪的评测运行记录。安全扫描通过后，Multica 可分派配置的评测 Skill 和 Harness 执行器，结果与扩展报告会显示在这里。",
     "definition": "测试用例",
