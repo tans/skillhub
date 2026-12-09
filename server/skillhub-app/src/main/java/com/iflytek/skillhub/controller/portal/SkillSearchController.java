@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.controller.portal;
 
+import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.controller.BaseApiController;
 import com.iflytek.skillhub.controller.support.IncludeOptions;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
@@ -14,6 +15,7 @@ import com.iflytek.skillhub.service.SkillLabelProjectionService;
 import com.iflytek.skillhub.service.SkillSearchAppService;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -61,20 +63,22 @@ public class SkillSearchController extends BaseApiController {
             @Parameter(schema = @Schema(type = "integer", defaultValue = "20", minimum = "1"))
             @RequestParam(required = false) String size,
             @RequestAttribute(value = "userId", required = false) String userId,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+            @AuthenticationPrincipal PlatformPrincipal principal) {
 
         boolean includeLabels = IncludeOptions.includesLabels(include);
-        SkillSearchAppService.SearchResponse response = skillSearchAppService.search(
-                q,
-                namespace,
-                normalizeSort(sort),
-                parseNonNegativeInt(page, DEFAULT_PAGE),
-                parsePositiveInt(size, DEFAULT_SIZE),
-                labels,
-                userId,
-                userNsRoles,
-                parseSource(source)
-        );
+        String sortBy = normalizeSort(sort);
+        int pageNumber = parseNonNegativeInt(page, DEFAULT_PAGE);
+        int pageSize = parsePositiveInt(size, DEFAULT_SIZE);
+        SkillSearchSource searchSource = parseSource(source);
+        boolean systemAdministrator = userId != null && principal != null
+                && !"api_token".equals(principal.oauthProvider())
+                && principal.platformRoles() != null && principal.platformRoles().contains("SUPER_ADMIN");
+        SkillSearchAppService.SearchResponse response = systemAdministrator
+                ? skillSearchAppService.searchAsSystemAdministrator(
+                        q, namespace, sortBy, pageNumber, pageSize, labels, userId, searchSource)
+                : skillSearchAppService.search(
+                        q, namespace, sortBy, pageNumber, pageSize, labels, userId, userNsRoles, searchSource);
 
         return ok("response.success.read", includeLabels ? withLabels(response) : response);
     }

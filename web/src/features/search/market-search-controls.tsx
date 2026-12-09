@@ -25,7 +25,7 @@ interface MarketSearchControlsProps {
   sort: string
   onSortChange: (value: string) => void
   namespace: string
-  namespaces?: ManagedNamespace[]
+  namespaces?: Pick<ManagedNamespace, 'slug' | 'displayName'>[]
   onNamespaceChange: (value: string) => void
   onNamespaceClear: () => void
   resultCount: number

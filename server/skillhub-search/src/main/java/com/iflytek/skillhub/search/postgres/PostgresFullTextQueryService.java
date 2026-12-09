@@ -85,7 +85,13 @@ public class PostgresFullTextQueryService implements SearchQueryService {
         boolean hasTsQuery = tsQuery != null;
         boolean useRelevanceOrdering = "relevance".equals(query.sortBy()) && hasKeyword;
         boolean useShortPrefixTitleSearch = hasTsQuery && isShortAsciiPrefixSearch(normalizedKeyword);
-        boolean useSemanticRerank = semanticEnabled
+        boolean systemInventory = query.visibilityScope().platformWideAccess();
+        boolean restrictToMemberNamespaces = !systemInventory && query.visibilityScope().userId() != null;
+        String skillIdColumn = systemInventory ? "s.id" : "d.skill_id";
+        String titleSql = systemInventory ? "LOWER(COALESCE(d.title, s.display_name, s.slug))" : TITLE_SQL;
+        String titleVectorSql = systemInventory
+                ? "to_tsvector('simple', COALESCE(d.title, s.display_name, s.slug))" : TITLE_VECTOR_SQL;
+        boolean useSemanticRerank = !systemInventory && semanticEnabled
                 && hasKeyword
                 && "relevance".equals(query.sortBy())
                 && searchDocumentRepository != null
@@ -104,26 +110,27 @@ public class PostgresFullTextQueryService implements SearchQueryService {
                 ? Set.of(-1L)
                 : query.visibilityScope().memberNamespaceIds();
         StringBuilder sql = new StringBuilder();
-        sql.append("SELECT d.skill_id ");
-        sql.append("FROM skill_search_document d ");
-        sql.append("JOIN skill s ON s.id = d.skill_id ");
-        sql.append("JOIN namespace n ON n.id = d.namespace_id ");
+        sql.append("SELECT ").append(skillIdColumn).append(" ");
+        if (systemInventory) {
+            sql.append("FROM skill s LEFT JOIN skill_search_document d ON d.skill_id = s.id ");
+        } else {
+            sql.append("FROM skill_search_document d JOIN skill s ON s.id = d.skill_id ");
+        }
+        sql.append("JOIN namespace n ON n.id = s.namespace_id ");
         if (query.requireInstallableLatest()) {
             sql.append("JOIN skill_version latest ON latest.id = s.latest_version_id ");
         }
         sql.append("WHERE 1=1 ");
 
         // Authorize against the current aggregate, even while its asynchronous index is stale.
-        sql.append("AND (s.visibility = 'PUBLIC' ");
-        if (query.visibilityScope().userId() != null) {
-            sql.append("OR (s.visibility = 'NAMESPACE_ONLY' AND s.namespace_id IN :memberNamespaceIds) ");
+        if (!systemInventory) {
+            sql.append("AND (s.visibility = 'PUBLIC' ");
+            if (restrictToMemberNamespaces) {
+                sql.append("OR (s.visibility = 'NAMESPACE_ONLY' AND s.namespace_id IN :memberNamespaceIds) ");
+            }
+            sql.append(") ");
+            sql.append("AND d.status = 'ACTIVE' AND s.status = 'ACTIVE' AND s.hidden = FALSE ");
         }
-        sql.append(") ");
-
-        // Status filtering
-        sql.append("AND d.status = 'ACTIVE' ");
-        sql.append("AND s.status = 'ACTIVE' ");
-        sql.append("AND s.hidden = FALSE ");
         if (query.source() == SkillSearchSource.PLATFORM) {
             sql.append("AND s.github_sync_managed = FALSE ");
         } else if (query.source() == SkillSearchSource.GITHUB) {
@@ -134,15 +141,16 @@ public class PostgresFullTextQueryService implements SearchQueryService {
             sql.append("AND latest.download_ready = TRUE ");
             sql.append("AND latest.yanked_at IS NULL ");
         }
-        sql.append("AND (n.status <> 'ARCHIVED' ");
-        if (query.visibilityScope().userId() != null) {
-            sql.append("OR d.namespace_id IN :memberNamespaceIds ");
+        if (!systemInventory) {
+            sql.append("AND (n.status <> 'ARCHIVED' ");
+            if (restrictToMemberNamespaces) {
+                sql.append("OR d.namespace_id IN :memberNamespaceIds ");
+            }
+            sql.append(") ");
         }
-        sql.append(") ");
 
-        // Namespace filtering
         if (query.namespaceId() != null) {
-            sql.append("AND d.namespace_id = :namespaceId ");
+            sql.append(systemInventory ? "AND s.namespace_id = :namespaceId " : "AND d.namespace_id = :namespaceId ");
         }
 
         if (query.labelSlugs() != null && !query.labelSlugs().isEmpty()) {
@@ -158,39 +166,39 @@ public class PostgresFullTextQueryService implements SearchQueryService {
             sql.append("AND (");
             if (hasTsQuery) {
                 if (useShortPrefixTitleSearch) {
-                    sql.append(TITLE_VECTOR_SQL).append(" @@ to_tsquery('simple', :tsQuery) ");
+                    sql.append(titleVectorSql).append(" @@ to_tsquery('simple', :tsQuery) ");
                 } else {
                     sql.append("d.search_vector @@ to_tsquery('simple', :tsQuery) ");
                 }
                 sql.append(" OR ");
             }
-            sql.append(TITLE_SQL).append(" LIKE :titleLike");
+            sql.append(titleSql).append(" LIKE :titleLike");
             sql.append(") ");
         }
 
         // Sorting
         if ("downloads".equals(query.sortBy())) {
-            sql.append("ORDER BY s.download_count DESC, s.updated_at DESC, d.skill_id DESC ");
+            sql.append("ORDER BY s.download_count DESC, s.updated_at DESC, ").append(skillIdColumn).append(" DESC ");
         } else if ("rating".equals(query.sortBy())) {
-            sql.append("ORDER BY s.rating_avg DESC, s.updated_at DESC, d.skill_id DESC ");
+            sql.append("ORDER BY s.rating_avg DESC, s.updated_at DESC, ").append(skillIdColumn).append(" DESC ");
         } else if ("newest".equals(query.sortBy())) {
-            sql.append("ORDER BY s.updated_at DESC, d.skill_id DESC ");
+            sql.append("ORDER BY s.updated_at DESC, ").append(skillIdColumn).append(" DESC ");
         } else if (useRelevanceOrdering) {
             sql.append("ORDER BY CASE ");
-            sql.append("WHEN ").append(TITLE_SQL).append(" = :titleExact THEN 4 ");
-            sql.append("WHEN ").append(TITLE_SQL).append(" LIKE :titlePrefix THEN 3 ");
-            sql.append("WHEN ").append(TITLE_SQL).append(" LIKE :titleLike THEN 2 ");
+            sql.append("WHEN ").append(titleSql).append(" = :titleExact THEN 4 ");
+            sql.append("WHEN ").append(titleSql).append(" LIKE :titlePrefix THEN 3 ");
+            sql.append("WHEN ").append(titleSql).append(" LIKE :titleLike THEN 2 ");
             sql.append("ELSE 1 END DESC, ");
             if (useShortPrefixTitleSearch) {
-                sql.append("ts_rank_cd(").append(TITLE_VECTOR_SQL)
-                        .append(", to_tsquery('simple', :tsQuery)) DESC, d.updated_at DESC, d.skill_id DESC ");
+                sql.append("ts_rank_cd(").append(titleVectorSql)
+                        .append(", to_tsquery('simple', :tsQuery)) DESC, d.updated_at DESC, ").append(skillIdColumn).append(" DESC ");
             } else if (hasTsQuery) {
-                sql.append("ts_rank_cd(d.search_vector, to_tsquery('simple', :tsQuery)) DESC, d.updated_at DESC, d.skill_id DESC ");
+                sql.append("ts_rank_cd(d.search_vector, to_tsquery('simple', :tsQuery)) DESC, d.updated_at DESC, ").append(skillIdColumn).append(" DESC ");
             } else {
-                sql.append("d.updated_at DESC, d.skill_id DESC ");
+                sql.append("d.updated_at DESC, ").append(skillIdColumn).append(" DESC ");
             }
         } else {
-            sql.append("ORDER BY s.updated_at DESC, d.skill_id DESC ");
+            sql.append("ORDER BY s.updated_at DESC, ").append(skillIdColumn).append(" DESC ");
         }
 
         // Pagination
@@ -198,7 +206,7 @@ public class PostgresFullTextQueryService implements SearchQueryService {
 
         Query nativeQuery = entityManager.createNativeQuery(sql.toString());
 
-        if (query.visibilityScope().userId() != null) {
+        if (restrictToMemberNamespaces) {
             nativeQuery.setParameter("memberNamespaceIds", memberNamespaceIds);
         }
 
@@ -230,7 +238,7 @@ public class PostgresFullTextQueryService implements SearchQueryService {
                 .toList();
 
         // Count total
-        String countSql = sql.toString().replaceFirst("SELECT d\\.skill_id", "SELECT COUNT(*)");
+        String countSql = "SELECT COUNT(*) " + sql.substring(sql.indexOf("FROM "));
         int orderByIndex = countSql.indexOf("ORDER BY");
         if (orderByIndex >= 0) {
             countSql = countSql.substring(0, orderByIndex);
@@ -242,7 +250,7 @@ public class PostgresFullTextQueryService implements SearchQueryService {
 
         Query countQuery = entityManager.createNativeQuery(countSql);
 
-        if (query.visibilityScope().userId() != null) {
+        if (restrictToMemberNamespaces) {
             countQuery.setParameter("memberNamespaceIds", memberNamespaceIds);
         }
 

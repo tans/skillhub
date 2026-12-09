@@ -105,7 +105,7 @@ vi.mock('@/app/page-shell-style', () => ({
 
 const useSearchSkillsMock = vi.fn()
 
-vi.mock('@tanstack/react-query', async original => ({ ...await original<typeof import('@tanstack/react-query')>(), useQueryClient: () => ({ setQueryData: vi.fn() }) }))
+vi.mock('@tanstack/react-query', async original => ({ ...await original<typeof import('@tanstack/react-query')>(), useQuery: () => ({ data: undefined }), useQueryClient: () => ({ setQueryData: vi.fn() }) }))
 vi.mock('@/features/search/use-market-skills', async original => ({
   ...await original<typeof import('@/features/search/use-market-skills')>(),
   useMarketSkills: (params: Record<string, unknown>) => {

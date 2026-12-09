@@ -1,8 +1,9 @@
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
-import { useQueryClient, type InfiniteData } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { Check, Loader2 } from 'lucide-react'
+import { adminApi } from '@/api/client'
 import type { PagedResponse, SkillSource, SkillSummary } from '@/api/types'
 import { useAuth } from '@/features/auth/use-auth'
 import { MarketSearchControls } from '@/features/search/market-search-controls'
@@ -56,9 +57,11 @@ export function SearchPage() {
   const queryClient = useQueryClient()
   const searchParams = useSearch({ from: '/search' })
   const { isAuthenticated, user, isLoading: isAuthLoading } = useAuth()
+  const isSystemAdministrator = user?.platformRoles?.includes('SUPER_ADMIN') ?? false
+  const defaultSource = isSystemAdministrator ? 'all' : 'platform'
   const q = normalizeSearchQuery(searchParams.q || '')
   const namespace = (searchParams.namespace || '').replace(/^@/, '')
-  const source = searchParams.source ?? (namespace ? 'all' : 'platform')
+  const source = searchParams.source ?? (namespace ? 'all' : defaultSource)
   const selectedLabel = searchParams.label || ''
   const sort = searchParams.sort || 'newest'
   const starredOnly = searchParams.starredOnly ?? false
@@ -74,7 +77,21 @@ export function SearchPage() {
 
   const query = useMarketSkills(params, viewer, language, !starredOnly && !isAuthLoading)
   const { data: labels } = useVisibleLabels()
-  const { data: myNamespaces } = useMyNamespaces(isAuthenticated)
+  const { data: myNamespaces } = useMyNamespaces(isAuthenticated && !isSystemAdministrator)
+  const { data: systemNamespaces } = useQuery({
+    queryKey: ['market', 'system-namespaces', viewer],
+    enabled: isAuthenticated && isSystemAdministrator,
+    queryFn: async () => {
+      const firstPage = await adminApi.getNamespaces({ size: 100 })
+      const namespaces = [...firstPage.items]
+      const pageCount = Math.ceil(firstPage.total / firstPage.size)
+      for (let page = 1; page < pageCount; page += 1) {
+        const result = await adminApi.getNamespaces({ page, size: firstPage.size })
+        namespaces.push(...result.items)
+      }
+      return namespaces
+    },
+  })
   const favorites = useMyStars(starredOnly && isAuthenticated)
   const filteredFavorites = starredOnly ? sortStarredSkills(filterStarredSkills(favorites.data ?? [], q, namespace), sort) : []
   const favoritesVisible = favoriteWindow.key === scrollKey ? favoriteWindow.count : PAGE_SIZE
@@ -102,7 +119,7 @@ export function SearchPage() {
   const handleSearch = (text: string) => {
     const parsed = parseNamespaceSearchInput(text)
     setQueryInput(text)
-    startTransition(() => applyFilters({ ...current, q: parsed.query, namespace: parsed.namespace, source: searchParams.source ?? (parsed.namespace ? 'all' : 'platform') }, true))
+    startTransition(() => applyFilters({ ...current, q: parsed.query, namespace: parsed.namespace, source: searchParams.source ?? (parsed.namespace ? 'all' : defaultSource) }, true))
   }
   const handleSourceChange = (value: SkillSource) => applyFilters({ ...current, source: value })
   const handleStarredToggle = () => {
@@ -138,9 +155,9 @@ export function SearchPage() {
         onLabelChange={label => applyFilters({ ...current, label: label === selectedLabel ? '' : label })}
         starredOnly={starredOnly} onStarredToggle={handleStarredToggle} sort={sort} onSortChange={value => applyFilters({ ...current, sort: value })}
         namespace={namespace}
-        namespaces={isAuthenticated ? myNamespaces : undefined}
+        namespaces={isSystemAdministrator ? systemNamespaces : isAuthenticated ? myNamespaces : undefined}
         onNamespaceChange={value => applyFilters({ ...current, namespace: value })}
-        onNamespaceClear={() => applyFilters({ ...current, namespace: '', source: searchParams.source ?? 'platform' })}
+        onNamespaceClear={() => applyFilters({ ...current, namespace: '', source: searchParams.source ?? defaultSource })}
         resultCount={resultCount} isUpdating={isUpdatingResults} />
       {isPageLoading ? <div role="status" aria-label={t('common.loading')}><SkeletonList count={PAGE_SIZE} /></div> : loadFailed && displayItems.length === 0 ? (
         <div className="text-center" role="alert"><EmptyState title={t('search.source.loadFailed')} /><Button data-analytics-id="search.source.retry" variant="outline" onClick={retry}>{t('search.source.retry')}</Button></div>
@@ -149,7 +166,7 @@ export function SearchPage() {
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3" aria-busy={isFetchingMore}>
             {displayItems.map(skill => <SkillCard key={skill.id} variant="market" analyticsId="skill.card.open" skill={skill} highlightStarred onClick={() => {
               saveMarketScroll(scrollKey, favoritesVisible)
-              navigate({ to: `/space/${skill.namespace}/${encodeURIComponent(skill.slug)}`, search: { returnTo: toRouterPath(window.location.pathname, window.location.search) } })
+              navigate({ to: `/space/${skill.namespace}/${encodeURIComponent(skill.slug)}`, search: { returnTo: toRouterPath(window.location.pathname, window.location.search), skillId: isSystemAdministrator ? String(skill.id) : undefined } })
             }} />)}
           </div>
           <div ref={sentinel} className="flex min-h-16 flex-wrap items-center justify-center gap-3 py-4 text-sm text-muted-foreground">

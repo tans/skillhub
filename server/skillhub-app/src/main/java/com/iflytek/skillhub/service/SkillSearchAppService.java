@@ -140,6 +140,15 @@ public class SkillSearchAppService {
         return searchVisibleSkills(keyword, namespaceId, sortBy != null ? sortBy : "newest", page, size, labelSlugs, scope, false, source);
     }
 
+    public SearchResponse searchAsSystemAdministrator(
+            String keyword, String namespaceSlug, String sortBy, int page, int size,
+            List<String> labelSlugs, String userId, SkillSearchSource source) {
+        Long namespaceId = namespaceSlug == null || namespaceSlug.isBlank()
+                ? null : namespaceService.getNamespaceBySlug(namespaceSlug).getId();
+        return searchVisibleSkills(keyword, namespaceId, sortBy, page, size, labelSlugs,
+                new SearchVisibilityScope(userId, Set.of(), Set.of(), true), false, source);
+    }
+
     public SearchResponse searchInstallableLatest(
             String keyword,
             String namespaceSlug,
@@ -251,7 +260,7 @@ public class SkillSearchAppService {
                 .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().getSlug()));
         Map<String, UserAccount> ownersById = userAccountRepository == null
                 ? Map.of()
-                : userAccountRepository.findByIdIn(matchedSkills.stream().map(Skill::getOwnerId).distinct().toList())
+                : userAccountRepository.findByIdIn(matchedSkills.stream().map(Skill::getOwnerId).filter(java.util.Objects::nonNull).distinct().toList())
                 .stream().collect(Collectors.toMap(UserAccount::getId, Function.identity()));
         Map<Long, SkillLifecycleProjectionService.Projection> projectionsBySkillId =
                 skillLifecycleProjectionService.projectPublishedSummaries(matchedSkills);
@@ -276,7 +285,7 @@ public class SkillSearchAppService {
             SkillLifecycleProjectionService.Projection projection,
             String userId) {
         String namespaceSlug = namespaceSlugsById.get(skill.getNamespaceId());
-        UserAccount owner = ownersById.get(skill.getOwnerId());
+        UserAccount owner = skill.getOwnerId() == null ? null : ownersById.get(skill.getOwnerId());
         SkillLifecycleProjectionService.VersionProjection headlineVersion = projection.headlineVersion();
 
         return new SkillSummaryResponse(
@@ -306,7 +315,7 @@ public class SkillSearchAppService {
                         : null,
                 null,
                 skill.getVisibility() == com.iflytek.skillhub.domain.skill.SkillVisibility.PRIVATE
-                        && !skill.getOwnerId().equals(userId) ? null : SkillAvatarUrls.current(skill, namespaceSlug)
+                        && !java.util.Objects.equals(skill.getOwnerId(), userId) ? null : SkillAvatarUrls.current(skill, namespaceSlug)
         ).withSource(skill.isGithubSyncManaged() ? "github" : "platform");
     }
 

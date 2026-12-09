@@ -52,7 +52,7 @@ WHERE (visibility = 'PUBLIC')
    OR (visibility = 'NAMESPACE_ONLY' AND namespace_id IN (:memberNamespaceIds))
 ```
 
-门户市场仅展示公开技能和当前用户所属空间的成员可见技能；即使本人或管理员有权访问 PRIVATE 详情，也不会将其列入市场。私有技能在“我的技能”管理。查询权限使用当前 `skill.visibility`，不信任可能尚未刷新的索引范围。
+门户市场为普通用户展示公开技能和当前用户所属空间的成员可见技能。系统管理员通过 Web 市场查看全站技能，包含私有、隐藏、归档和未编入市场索引的技能。这个读取范围按平台角色生效。普通用户的查询权限使用当前 `skill.visibility`。
 
 迁移到 ES 时，`SearchVisibilityScope` 可直接映射为 bool query 的 should/filter 子句。
 

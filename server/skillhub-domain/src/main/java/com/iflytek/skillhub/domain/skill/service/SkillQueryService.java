@@ -246,6 +246,13 @@ public class SkillQueryService {
         return getSkillDetailInternal(namespaceSlug, skillSlug, skillId, currentUserId, userNsRoles, Set.of());
     }
 
+    public Map<Long, NamespaceRole> namespaceRolesForSystemAdministratorInspection(
+            String namespaceSlug, Map<Long, NamespaceRole> namespaceRoles) {
+        Map<Long, NamespaceRole> inspectionRoles = new java.util.HashMap<>(namespaceRoles);
+        inspectionRoles.put(findNamespace(namespaceSlug).getId(), NamespaceRole.ADMIN);
+        return inspectionRoles;
+    }
+
     private SkillDetailDTO getSkillDetailInternal(
             String namespaceSlug,
             String skillSlug,
@@ -256,17 +263,18 @@ public class SkillQueryService {
         Namespace namespace = findNamespace(namespaceSlug);
         Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, skillId, currentUserId);
 
-        if (namespace.getStatus() == com.iflytek.skillhub.domain.namespace.NamespaceStatus.ARCHIVED
+        boolean systemAdministrator = currentUserId != null && platformRoles.contains("SUPER_ADMIN");
+        if (!systemAdministrator && namespace.getStatus() == com.iflytek.skillhub.domain.namespace.NamespaceStatus.ARCHIVED
                 && !isNamespaceMember(namespace.getId(), currentUserId, userNsRoles)) {
             throw new DomainForbiddenException("error.namespace.archived", namespaceSlug);
         }
 
-        if (!visibilityChecker.canAccess(skill, currentUserId, userNsRoles)) {
+        if (!visibilityChecker.canAccess(skill, currentUserId, userNsRoles, platformRoles)) {
             throw VisibilityChecker.readDenied(skill, visibilityChecker.isDepartedOwner(skill, currentUserId));
         }
 
         SkillLifecycleProjectionService.Projection projection = skillLifecycleProjectionService.projectForViewer(
-                skill, canManageRestrictedSkill(skill, currentUserId, userNsRoles));
+                skill, systemAdministrator || canManageRestrictedSkill(skill, currentUserId, userNsRoles));
         SkillLifecycleProjectionService.VersionProjection headlineVersion = projection.headlineVersion();
         SkillLifecycleProjectionService.VersionProjection publishedVersion = projection.publishedVersion();
         SkillLifecycleProjectionService.VersionProjection ownerPreviewVersion = projection.ownerPreviewVersion();
