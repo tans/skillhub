@@ -10,9 +10,17 @@ const state = vi.hoisted(() => ({
   canViewMembers: true,
   canViewLoginConnections: false,
   oidcEnabled: false,
+  casEnabled: false,
+  samlEnabled: false,
+  samlLink: undefined as 'linked' | 'restart' | 'unavailable' | undefined,
+  casLink: undefined as 'linked' | 'restart' | 'unavailable' | undefined,
   canSelfLinkOidc: undefined as boolean | undefined,
   hasLinkedOidc: false,
+  canSelfLinkDingtalk: undefined as boolean | undefined,
+  hasLinkedDingtalk: false,
   oidcLink: undefined as string | undefined,
+  dingtalkLink: undefined as string | undefined,
+  dingtalkTrial: undefined as string | undefined,
   canManageLoginConnections: false,
   canRotateLoginSecrets: false,
   canViewDirectoryConnections: false,
@@ -38,7 +46,8 @@ vi.mock('react-i18next', async () => ({
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ organizationId: state.organizationId }),
   useRouteContext: () => ({ user: { userId: state.routeViewerId } }),
-  useSearch: () => ({ section: state.section, view: state.view, oidcLink: state.oidcLink, page: state.page, membershipId: state.membershipId }),
+  useSearch: () => ({ section: state.section, view: state.view, oidcLink: state.oidcLink, casLink: state.casLink, samlLink: state.samlLink,
+    dingtalkLink: state.dingtalkLink, dingtalkTrial: state.dingtalkTrial, page: state.page, membershipId: state.membershipId }),
   useNavigate: () => vi.fn(),
   Link: ({ children, to, search, 'aria-label': label, 'aria-current': current }: {
     children: React.ReactNode
@@ -50,6 +59,7 @@ vi.mock('@tanstack/react-router', () => ({
     const params = new URLSearchParams()
     if (search?.section) params.set('section', search.section)
     if (search?.view) params.set('view', search.view)
+    if (search?.sourceId) params.set('sourceId', search.sourceId)
     if (search?.membershipId) params.set('membershipId', search.membershipId)
     if (search?.fromMembers) params.set('fromMembers', String(search.fromMembers))
     if (search?.memberPage) params.set('memberPage', String(search.memberPage))
@@ -59,6 +69,12 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('@/api/client', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/client')>(),
   getEnterpriseOidcRuntimeConfig: () => ({ enabled: state.oidcEnabled }),
+  getEnterpriseCasRuntimeConfig: () => ({ enabled: state.casEnabled }),
+  getEnterpriseSamlRuntimeConfig: () => ({ enabled: state.samlEnabled }),
+  getEnterpriseGatewayRuntimeConfig: () => ({ enabled: false }),
+}))
+vi.mock('@/features/namespace-enrollment/namespace-enrollment', () => ({
+  NamespaceEnrollment: ({ organizationId }: { organizationId: string }) => <section aria-label="Enrollment">{organizationId}</section>,
 }))
 vi.mock('@/features/organization/organization-onboarding-overview', () => ({ OrganizationOnboardingOverview: () => null }))
 vi.mock('@/features/organization/organization-directory-employees', () => ({
@@ -75,7 +91,7 @@ vi.mock('@/features/organization/organization-directory-workspace', () => ({
     canPreauthorize: boolean
     canRotateSecret: boolean
     view: 'sources' | 'runs'
-    historyLink: React.ReactNode
+    historyLink: (id: string) => React.ReactNode
     backToSourcesLink: React.ReactNode
   }) => (
     <section aria-label={view === 'sources' ? 'Directory sources' : 'Directory runs'}>
@@ -83,7 +99,7 @@ vi.mock('@/features/organization/organization-directory-workspace', () => ({
       {canManage ? 'Manage source' : 'View source'}
       {canRotateSecret ? ' · Rotate token' : ''}
       {canPreauthorize && view === 'sources' ? ' · Register subject' : ''}
-      {view === 'sources' ? historyLink : backToSourcesLink}
+      {view === 'sources' ? historyLink('source-a') : backToSourcesLink}
     </section>
   ),
 }))
@@ -101,10 +117,18 @@ vi.mock('@tanstack/react-query', () => ({
   useMutation: () => ({ isPending: false, mutate: state.mutate, mutateAsync: vi.fn(), reset: vi.fn() }),
   useQuery: ({ queryKey }: { queryKey: Array<string | number> }) => {
     state.query(queryKey)
+    if (queryKey[2] === 'samlLinkOptions') {
+      return { isSuccess: true, isFetchedAfterMount: true, data: [{ connectionId: 'saml-a', displayName: 'Staff SAML', oidcAvailable: true }] }
+    }
+    if (queryKey[2] === 'casLinkOptions') {
+      return { isSuccess: true, isFetchedAfterMount: true, data: [{ connectionId: 'connection-a', displayName: 'Staff CAS' }] }
+    }
     if (queryKey[2] === 'list') {
       return { data: { items: [{ id: 'org-a', slug: 'team-a', displayName: 'Team A', status: 'ACTIVE',
         canSelfLinkOidc: state.canSelfLinkOidc,
         hasLinkedOidc: state.hasLinkedOidc,
+        canSelfLinkDingtalk: state.canSelfLinkDingtalk,
+        hasLinkedDingtalk: state.hasLinkedDingtalk,
         permissions: {
           canViewMembers: state.owner,
           canViewLoginConnections: state.canViewLoginConnections,
@@ -147,9 +171,17 @@ describe('OrganizationMembersPage permissions', () => {
     state.canViewMembers = true
     state.canViewLoginConnections = false
     state.oidcEnabled = false
+    state.casEnabled = false
+    state.samlEnabled = false
+    state.samlLink = undefined
+    state.casLink = undefined
     state.canSelfLinkOidc = undefined
     state.hasLinkedOidc = false
+    state.canSelfLinkDingtalk = undefined
+    state.hasLinkedDingtalk = false
     state.oidcLink = undefined
+    state.dingtalkLink = undefined
+    state.dingtalkTrial = undefined
     state.canManageLoginConnections = false
     state.canRotateLoginSecrets = false
     state.canViewDirectoryConnections = false
@@ -173,6 +205,18 @@ describe('OrganizationMembersPage permissions', () => {
     expect(screen.getByText('Alice')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'organizations.addMember' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'organizations.grantMemberRole' })).toBeNull()
+  })
+
+  it('opens the enrollment section only for an organization owner', () => {
+    state.section = 'namespace-enrollment'
+    const { rerender } = render(<OrganizationMembersPage />)
+    expect(screen.queryByRole('region', { name: 'Enrollment' })).toBeNull()
+    expect(screen.getByText('organizations.noSectionAccess')).toBeTruthy()
+
+    state.owner = true
+    rerender(<OrganizationMembersPage />)
+    expect(screen.getByRole('region', { name: 'Enrollment' }).textContent).toBe('org-a')
+    expect(screen.getByRole('link', { name: 'namespaceEnrollment.title' }).getAttribute('aria-current')).toBe('page')
   })
 
   it('links only directory-backed rows and carries the current members page', () => {
@@ -216,6 +260,27 @@ describe('OrganizationMembersPage permissions', () => {
         .toBe('/dashboard/organizations/$organizationId')
     },
   )
+
+  it('offers SAML binding on an active member organization and explains failed account proof', () => {
+    state.samlLink = 'unavailable'
+    state.samlEnabled = true
+    render(<OrganizationsPage />)
+    expect(screen.getByText('employeeSaml.result.unavailable').getAttribute('role')).toBe('alert')
+    expect(screen.getByRole('button', { name: 'employeeSaml.openFor' })).toBeTruthy()
+    expect(state.query).toHaveBeenCalledWith(['organizations', 'viewer-a', 'samlLinkOptions', 'org-a'])
+  })
+
+  it.each(['linked', 'restart', 'unavailable'] as const)('surfaces CAS self-link result %s in My organizations', (status) => {
+    state.casLink = status
+    const { rerender } = render(<OrganizationsPage />)
+    expect(screen.getByText(`organizationCas.linkResult.${status}`).getAttribute('role')).toBe(status === 'unavailable' ? 'alert' : 'status')
+    expect(screen.queryByRole('button', { name: 'organizationCas.openFor' })).toBeNull()
+
+    state.casEnabled = true
+    rerender(<OrganizationsPage />)
+    expect(screen.getByRole('button', { name: 'organizationCas.openFor' })).toBeTruthy()
+    expect(state.query).toHaveBeenCalledWith(['organizations', 'viewer-a', 'casLinkOptions', 'org-a'])
+  })
 
   it('defaults the existing detail URL to an overview with permission-filtered links', () => {
     state.section = undefined
@@ -264,7 +329,7 @@ describe('OrganizationMembersPage permissions', () => {
       name: view === 'directory' ? 'organizations.directoryRuns' : 'organizations.backToDirectorySources',
     })
     expect(nestedLink.getAttribute('href')).toBe(
-      `/dashboard/organizations/$organizationId?section=identity&view=${view === 'directory' ? 'feishu-history' : 'directory'}`,
+      `/dashboard/organizations/$organizationId?section=identity&view=${view === 'directory' ? 'feishu-history&sourceId=source-a' : 'directory'}`,
     )
     expect(screen.queryByText('organizations.noSectionAccess')).toBeNull()
     const nav = within(screen.getByRole('navigation', { name: 'organizations.sectionNavigation' }))
@@ -352,6 +417,35 @@ describe('OrganizationMembersPage permissions', () => {
     rerender(<OrganizationsPage />)
     expect(screen.getByText('organizationOidcLink.bound')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'organizationOidcLink.openAnotherFor' })).toBeTruthy()
+  })
+
+  it('offers DingTalk binding on a member organization and shows the linked badge', () => {
+    state.canSelfLinkDingtalk = true
+    state.hasLinkedDingtalk = true
+    render(<OrganizationsPage />)
+    expect(screen.getByText('organizationDingtalkLink.bound')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'organizationDingtalkLink.openAnotherFor' })).toBeTruthy()
+
+    state.hasLinkedDingtalk = false
+    cleanup()
+    render(<OrganizationsPage />)
+    expect(screen.queryByText('organizationDingtalkLink.bound')).toBeNull()
+    expect(screen.getByRole('button', { name: 'organizationDingtalkLink.openFor' })).toBeTruthy()
+  })
+
+  it.each(['linked', 'restart', 'unavailable'] as const)('surfaces DingTalk self-link result %s in My organizations', (status) => {
+    state.dingtalkLink = status
+    render(<OrganizationsPage />)
+    expect(screen.getByText(status === 'unavailable'
+      ? 'organizationDingtalkLink.callbackUnavailable'
+      : `organizationDingtalkLink.${status}`).getAttribute('role')).toBe(status === 'unavailable' ? 'alert' : 'status')
+  })
+
+  it.each(['passed', 'unavailable'] as const)('surfaces DingTalk trial feedback %s in My organizations', (status) => {
+    state.dingtalkTrial = status
+    render(<OrganizationsPage />)
+    expect(screen.getByText(status === 'passed' ? 'organizationDingtalk.trialPassed' : 'organizationDingtalk.trialFailed')
+      .getAttribute('role')).toBe(status === 'passed' ? 'status' : 'alert')
   })
 
   it.each(['linked', 'restart'])('announces binding outcome %s', (outcome) => {

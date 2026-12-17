@@ -15,7 +15,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.util.Map;
-import org.springframework.boot.autoconfigure.security.SecurityProperties;
+import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
@@ -29,7 +29,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * Projects the authenticated principal into request attributes consumed by the controller layer.
  */
 @Component
-@Order(SecurityProperties.DEFAULT_FILTER_ORDER + 1)
+@Order(SecurityFilterProperties.DEFAULT_FILTER_ORDER + 1)
 public class AuthContextFilter extends OncePerRequestFilter {
 
     private final NamespaceAccessService namespaceAccessService;
@@ -62,7 +62,16 @@ public class AuthContextFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
         String requestPath = RouteSecurityPolicyRegistry.requestPath(request);
-        if (!routeSecurityPolicyRegistry.shouldProjectRequestContext(requestPath)) {
+        // A coexisting browser session must not supply a user or roles to a directory client.
+        if (RouteSecurityPolicyRegistry.isDirectoryScimPath(requestPath)) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+        boolean projectContext = routeSecurityPolicyRegistry.shouldProjectRequestContext(requestPath);
+        boolean protectedManagement = requestPath != null && requestPath.startsWith("/actuator/")
+                && routeSecurityPolicyRegistry.accessLevel(request.getMethod(), requestPath)
+                        != RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL;
+        if (!projectContext && !protectedManagement) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -88,6 +97,10 @@ public class AuthContextFilter extends OncePerRequestFilter {
                         response.getOutputStream(),
                         apiResponseFactory.error(HttpServletResponse.SC_UNAUTHORIZED, "error.auth.local.accountDisabled")
                 );
+                return;
+            }
+            if (!projectContext) {
+                filterChain.doFilter(request, response);
                 return;
             }
             request.setAttribute("userId", principal.userId());

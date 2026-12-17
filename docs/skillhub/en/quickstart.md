@@ -1,5 +1,7 @@
 # Quickstart: install and use a skill
 
+[简体中文](../quickstart.md) · [日本語](../ja/quickstart.md)
+
 Start in the project directory you will open in Codex, with Node.js 18 or later and npm. Public skills are available from the default registry.
 
 1. Install the CLI with `npm install -g skicli`, then run `skicli search pdf` to find a PDF skill.
@@ -11,6 +13,8 @@ Start in the project directory you will open in Codex, with Node.js 18 or later 
 Figure: each stage has its own completion criterion. A later failure should be diagnosed at that stage instead of reinstalling everything.
 
 When the deployment enables springdoc, the API reference is served at `/swagger-ui/index.html`. The CLI uses `/api/cli/v1/*` with the same permissions and audit trail as the browser session.
+
+For DeepSeek Harness Web, see the [SkillHub plugin quickstart](https://github.com/iflytek/skillhub/blob/main/plugins/dsh/QUICKSTART.md#english) to browse and install skills in DSH and follow a separate model-routing example.
 
 ## Prerequisites
 

@@ -29,7 +29,7 @@
 
 <div align="center">
 
-[English](./README.md) | [中文](./README_zh.md)
+[English](./README.md) · [日本語](README_ja.md) | [中文](./README_zh.md)
 
 </div>
 
@@ -497,7 +497,7 @@ password defaults.
   <img src="./docs/skillhub/public/diagrams/architecture-overview.png" alt="SkillHub system architecture" width="900" />
 </div>
 
-**Backend (Spring Boot 3.2.3, Java 21):**
+**Backend (Spring Boot 4.1.3, Java 21, optional Spring AI 2.0.3):**
 - Multi-module Maven project with clean architecture
 - Modules: app, domain, auth, search, storage, infra
 - PostgreSQL with Flyway migrations (16 by default, 17 verified)
@@ -602,7 +602,7 @@ skicli install my-skill --agent dsh --scope user
 
 Project-scoped installs use `<repository>/.dsh/skills`; run them from the repository root. dsh watches its skill roots, so newly installed skills are discovered without restarting the process.
 
-📖 **[Complete DeepSeek Harness Integration Guide →](./docs/dsh-integration-en.md)**
+📖 **[Complete DeepSeek Harness Integration Guide →](./docs/dsh-integration-en.md)** · [Web plugin quickstart and model routing](./plugins/dsh/QUICKSTART.md#english)
 
 ### [HarnessClaw Engine](https://github.com/harnessclaw/harnessclaw-engine)
 

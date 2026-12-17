@@ -7,4 +7,8 @@ window.__SKILLHUB_RUNTIME_CONFIG__ = {
   authSessionBootstrapProvider: '',
   authSessionBootstrapAuto: 'false',
   authEnterpriseOidcEnabled: 'false',
+  authEnterpriseLdapEnabled: 'false',
+  authEnterpriseCasEnabled: 'false',
+  authEnterpriseSamlEnabled: 'false',
+  authEnterpriseGatewayEnabled: 'false',
 }

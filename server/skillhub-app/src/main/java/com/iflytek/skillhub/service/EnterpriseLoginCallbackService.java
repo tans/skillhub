@@ -15,6 +15,8 @@ import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssoci
 import com.iflytek.skillhub.auth.federation.core.Assurance;
 import com.iflytek.skillhub.auth.federation.core.IdentityAssertion;
 import com.iflytek.skillhub.auth.federation.core.IdentityCorrelationPolicySettings;
+import com.iflytek.skillhub.auth.federation.core.IdentityCoreActivation;
+import com.iflytek.skillhub.auth.federation.core.IdentityCoreMode;
 import com.iflytek.skillhub.auth.federation.core.SubjectRef;
 import com.iflytek.skillhub.auth.federation.core.SubjectType;
 import com.iflytek.skillhub.auth.federation.core.VerifiedEmail;
@@ -40,7 +42,11 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -62,6 +68,12 @@ public class EnterpriseLoginCallbackService {
     private final PlatformSessionService sessions;
     private final IdentitySessionOriginService sessionOrigins;
     private final OrganizationOidcSelfLinkService selfLinks;
+    private final FeishuSelfLinkService feishuSelfLinks;
+    private final WorkplaceLoginService workplace;
+    private final DingTalkSelfLinkService dingtalkSelfLinks;
+    private final DingTalkLoginAudit dingtalkAudit;
+    private final IdentityCoreActivation activation;
+    private final TransactionTemplate transactionTemplate;
 
     public EnterpriseLoginCallbackService(
             EnterpriseLoginStartService transactions,
@@ -78,7 +90,12 @@ public class EnterpriseLoginCallbackService {
             UserRoleBindingRepository roles,
             PlatformSessionService sessions,
             IdentitySessionOriginService sessionOrigins,
-            OrganizationOidcSelfLinkService selfLinks
+            OrganizationOidcSelfLinkService selfLinks,
+            @Lazy FeishuSelfLinkService feishuSelfLinks, @Lazy WorkplaceLoginService workplace,
+            @Lazy DingTalkSelfLinkService dingtalkSelfLinks,
+            DingTalkLoginAudit dingtalkAudit,
+            IdentityCoreActivation activation,
+            PlatformTransactionManager transactionManager
     ) {
         this.transactions = transactions;
         this.confirmations = confirmations;
@@ -95,6 +112,12 @@ public class EnterpriseLoginCallbackService {
         this.sessions = sessions;
         this.sessionOrigins = sessionOrigins;
         this.selfLinks = selfLinks;
+        this.feishuSelfLinks = feishuSelfLinks;
+        this.workplace = workplace;
+        this.dingtalkSelfLinks = dingtalkSelfLinks;
+        this.dingtalkAudit = dingtalkAudit;
+        this.activation = activation;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
     public EnterpriseLoginConfirmationStore.Ticket prepare(String publicHandle, String state, String code,
@@ -115,6 +138,23 @@ public class EnterpriseLoginCallbackService {
             String state, String code, HttpServletRequest request
     ) {
         selfLinks.requireProof(transaction.organizationId(), transaction.selfLink(), request);
+        var exchange = verifyCallback(transaction, publicHandle, state, code);
+        var idToken = exchange.idToken();
+        selfLinks.requireFreshIdentity(idToken, transaction.selfLink());
+        JsonNode userInfo = oidc.userInfo(exchange.metadata(), exchange.accessToken());
+        verifyUserInfoSubject(userInfo, idToken.getSubject());
+        IdentityAssertion assertion = assertion(transaction, exchange.configuration(), idToken, userInfo);
+        return confirmations.save(new PendingLogin(publicHandle, transaction.revisionId(), transaction.returnTo(),
+                assertion, accountName(idToken, userInfo), transaction.selfLink()));
+    }
+
+    record VerifiedCallback(OidcConnectionConfiguration configuration, OidcLoginProtocolClient.ProviderMetadata metadata,
+                            String accessToken, JWTClaimsSet idToken) {
+        @Override public String toString() { return "VerifiedCallback[REDACTED]"; }
+    }
+
+    VerifiedCallback verifyCallback(EnterpriseLoginStartService.EnterpriseLoginTransaction transaction,
+                                    String publicHandle, String state, String code) {
         if (!publicHandle.equals(transaction.publicHandle()) || !state.equals(transaction.state())
                 || code == null || code.isBlank()
                 || !transaction.redirectUri().equals(rollout.callbackUri(publicHandle).toString())) {
@@ -133,20 +173,21 @@ public class EnterpriseLoginCallbackService {
                 metadata, config.clientId(), secret, code, transaction.redirectUri(), transaction.codeVerifier());
         JWTClaimsSet idToken = oidc.verifyIdToken(token.idToken(), metadata, config.issuer(),
                 config.clientId(), transaction.nonce());
-        selfLinks.requireFreshIdentity(idToken, transaction.selfLink());
-        JsonNode userInfo = oidc.userInfo(metadata, token.accessToken());
-        verifyUserInfoSubject(userInfo, idToken.getSubject());
-        IdentityAssertion assertion = assertion(transaction, config, idToken, userInfo);
-        return confirmations.save(new PendingLogin(publicHandle, transaction.revisionId(), transaction.returnTo(),
-                assertion, accountName(idToken, userInfo), transaction.selfLink()));
+        return new VerifiedCallback(config, metadata, token.accessToken(), idToken);
     }
 
     public Confirmation confirmation(String attempt, String binding, HttpServletRequest request) {
         PendingLogin pending = confirmations.read(attempt, binding);
         ActiveConnection active = requireActiveConnection(pending);
-        selfLinks.requireProof(active.organization().getId(), pending.selfLink(), request);
+        requireSelfLinkProof(pending, request);
+        var type = pending.assertion().subject().type();
+        String protocol = SubjectType.DINGTALK.equals(type) ? "DINGTALK"
+                : SubjectType.WECOM.equals(type) ? "WECOM"
+                : SubjectType.FEISHU.equals(type) ? "FEISHU" : "OIDC";
+        String target = pending.selfLink() != null ? OrganizationOidcSelfLinkService.ORGANIZATIONS_DESTINATION
+                : EnterpriseLoginReturnTarget.resolve(pending.returnTo(), rollout.callbackBasePath());
         return new Confirmation(active.organization().getDisplayName(), pending.accountName(),
-                pending.selfLink() != null);
+                pending.selfLink() != null, protocol, URI.create(target).getRawPath());
     }
 
     public String confirm(String attempt, String binding, HttpServletRequest request) {
@@ -158,24 +199,39 @@ public class EnterpriseLoginCallbackService {
         }
         if (pending.selfLink() != null) {
             var proof = pending.selfLink();
+            boolean dingtalkLink = SubjectType.DINGTALK.equals(pending.assertion().subject().type());
             try {
                 associationService.linkVerifiedActor(
                         pending.assertion(), proof.userId(), proof.membershipId(),
                         proof.membershipAuthorityVersion(), proof.expiresAt(), () -> {
                             lockActiveConnection(pending, organizationId);
-                            selfLinks.requireProof(organizationId, proof, request);
+                            requireSelfLinkProof(pending, request);
                         });
             } catch (EnterpriseIdentityAssociationException rejected) {
+                if (dingtalkLink) {
+                    dingtalkAudit.linkRejected(proof.userId(), organizationId,
+                            pending.assertion().connectionId(), pending.revisionId(),
+                            rejected.getFailure().name());
+                }
                 throw OrganizationOidcSelfLinkService.unavailable();
             }
-            return OrganizationOidcSelfLinkService.ORGANIZATIONS_DESTINATION + "?oidcLink=linked";
+            if (dingtalkLink) {
+                dingtalkAudit.linkSucceeded(proof.userId(), organizationId,
+                        pending.assertion().connectionId(), pending.revisionId(), subjectValue(pending));
+            }
+            return linkTarget(pending, "linked");
         }
+        boolean dingtalkLogin = SubjectType.DINGTALK.equals(pending.assertion().subject().type());
         EnterpriseIdentityAssociation association;
         try {
             association = associationService.associateWithAuthorityCheck(
                     pending.assertion(), IdentityCorrelationPolicySettings.disabled(),
                     () -> lockActiveConnection(pending, organizationId));
         } catch (EnterpriseIdentityAssociationException rejected) {
+            if (dingtalkLogin) {
+                dingtalkAudit.loginRejected(null, organizationId, pending.assertion().connectionId(),
+                        pending.revisionId(), rejected.getFailure().name());
+            }
             throw EnterpriseLoginConfirmationStore.unavailable();
         }
         UserAccount account = accounts.findById(association.userId()).filter(UserAccount::isActive)
@@ -190,34 +246,55 @@ public class EnterpriseLoginCallbackService {
         ActiveConnection active = requireActiveConnection(pending);
         LoginConnection connection = active.connection();
         Organization organization = active.organization();
-        PlatformPrincipal principal = new PlatformPrincipal(account.getId(), account.getDisplayName(), account.getEmail(),
-                account.getAvatarUrl(), "enterprise-oidc:" + connection.getId(),
-                PlatformRoleDefaults.withDefaultUserRole(platformRoles));
-        sessions.establishSession(principal, request, true);
-        try {
-            sessionOrigins.record(request.getSession().getId(), account.getId(), organization, membership,
-                    connection.getId(), association);
-        } catch (RuntimeException persistenceFailure) {
-            request.getSession().invalidate();
-            throw persistenceFailure;
+        String destination = EnterpriseLoginReturnTarget.resolve(pending.returnTo(), rollout.callbackBasePath());
+        if (connection.isDingtalk()) {
+            issueDingtalkSession(organizationId, pending, association, request);
+            dingtalkAudit.loginSucceeded(account.getId(), organizationId, connection.getId(),
+                    pending.revisionId(), subjectValue(pending), association.accountCreated());
+            return destination;
         }
-        request.getSession().setAttribute("enterprise.organizationId", organization.getId());
-        request.getSession().setAttribute("enterprise.connectionId", connection.getId());
-        request.getSession().setAttribute("enterprise.membershipId", association.membershipId());
-        return pending.returnTo();
+        PlatformPrincipal principal = new PlatformPrincipal(account.getId(), account.getDisplayName(), account.getEmail(),
+                account.getAvatarUrl(), enterpriseProvider(connection),
+                PlatformRoleDefaults.withDefaultUserRole(platformRoles));
+        try {
+            sessions.establishSession(principal, request, true);
+            var session = request.getSession();
+            session.setAttribute("enterprise.organizationId", organization.getId());
+            session.setAttribute("enterprise.connectionId", connection.getId());
+            session.setAttribute("enterprise.membershipId", association.membershipId());
+            if (connection.workplace() != null) {
+                sessionOrigins.recordWorkplace(session.getId(), account.getId(), organization, membership,
+                        connection.getId(), pending.revisionId(), association, connection.workplace(),
+                        pending.workplace().revokedAt());
+            } else if (connection.isFeishu()) {
+                sessionOrigins.recordFeishu(session.getId(), account.getId(), organization, membership,
+                        connection.getId(), pending.revisionId(), association);
+            } else {
+                sessionOrigins.record(session.getId(), account.getId(), organization, membership,
+                        connection.getId(), pending.revisionId(), association);
+            }
+        } catch (RuntimeException failure) {
+            SecurityContextHolder.clearContext();
+            var session = request.getSession(false);
+            if (session != null) {
+                session.invalidate();
+            }
+            throw failure;
+        }
+        return destination;
     }
 
     public String switchAccount(String attempt, String binding, HttpServletRequest request) {
         PendingLogin pending = consumeAuthorizedAttempt(attempt, binding, request);
         requireActiveConnection(pending);
         if (pending.selfLink() != null) {
-            return OrganizationOidcSelfLinkService.ORGANIZATIONS_DESTINATION + "?oidcLink=restart";
+            return linkTarget(pending, "restart");
         }
         return UriComponentsBuilder.fromPath("/api/v1/auth/enterprise/{handle}/start")
                 .queryParam("reauthenticate", "true")
                 .queryParam("returnTo", "{returnTo}")
                 .encode()
-                .buildAndExpand(pending.publicHandle(), pending.returnTo())
+                .buildAndExpand(pending.publicHandle(), EnterpriseLoginReturnTarget.resolve(pending.returnTo(), rollout.callbackBasePath()))
                 .toUriString();
     }
 
@@ -229,8 +306,13 @@ public class EnterpriseLoginCallbackService {
         return UriComponentsBuilder.fromPath("/login")
                 .queryParam("returnTo", "{returnTo}")
                 .encode()
-                .buildAndExpand(pending.returnTo())
+                .buildAndExpand(EnterpriseLoginReturnTarget.resolve(pending.returnTo(), rollout.callbackBasePath()))
                 .toUriString();
+    }
+
+    private static String linkTarget(PendingLogin pending, String outcome) {
+        return OrganizationOidcSelfLinkService.ORGANIZATIONS_DESTINATION + "?"
+                + pending.assertion().subject().type().value() + "Link=" + outcome;
     }
 
     private PendingLogin consumeAuthorizedAttempt(String attempt, String binding, HttpServletRequest request) {
@@ -238,17 +320,46 @@ public class EnterpriseLoginCallbackService {
         // The Redis consume operation still arbitrates concurrent actions on the same immutable attempt.
         PendingLogin pending = confirmations.read(attempt, binding);
         if (pending.selfLink() != null) {
-            selfLinks.requireProof(pending.assertion().organizationId()
-                    .orElseThrow(OrganizationOidcSelfLinkService::unavailable), pending.selfLink(), request);
+            requireSelfLinkProof(pending, request);
         }
         return confirmations.consume(attempt, binding);
     }
 
+    private void requireSelfLinkProof(PendingLogin pending, HttpServletRequest request) {
+        if (pending.selfLink() == null) {
+            return;
+        }
+        if (SubjectType.WECOM.equals(pending.assertion().subject().type())) {
+            workplace.requireProof(pending, request);
+        } else if (SubjectType.FEISHU.equals(pending.assertion().subject().type())) {
+            feishuSelfLinks.requireProof(pending.assertion().organizationId()
+                    .orElseThrow(OrganizationOidcSelfLinkService::unavailable), pending.selfLink(), request);
+        } else if (SubjectType.DINGTALK.equals(pending.assertion().subject().type())) {
+            dingtalkSelfLinks.requireProof(pending.assertion().organizationId()
+                    .orElseThrow(OrganizationOidcSelfLinkService::unavailable), pending.selfLink(), request);
+        } else {
+            selfLinks.requireProof(pending.assertion().organizationId()
+                    .orElseThrow(OrganizationOidcSelfLinkService::unavailable), pending.selfLink(), request);
+        }
+    }
+
     private ActiveConnection requireActiveConnection(PendingLogin pending) {
         IdentityAssertion assertion = pending.assertion();
-        return requireActiveConnection(pending.publicHandle(), assertion.connectionId(),
-                assertion.organizationId().orElseThrow(EnterpriseLoginConfirmationStore::unavailable),
-                pending.revisionId());
+        String org = assertion.organizationId().orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
+        if (SubjectType.WECOM.equals(assertion.subject().type())) {
+            var connection = connections.findByOrganizationIdAndId(org, assertion.connectionId())
+                    .filter(item -> pending.publicHandle().equals(item.getPublicHandle()))
+                    .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
+            workplace.requireCurrent(connection, pending);
+            return new ActiveConnection(connection, organizations.findById(org)
+                    .filter(item -> item.getStatus() == OrganizationStatus.ACTIVE)
+                    .orElseThrow(EnterpriseLoginConfirmationStore::unavailable));
+        }
+        if (SubjectType.DINGTALK.equals(assertion.subject().type())
+                && activation.modeFor(assertion.organizationId()) != IdentityCoreMode.ACTIVE) {
+            throw EnterpriseLoginConfirmationStore.unavailable();
+        }
+        return requireActiveConnection(pending.publicHandle(), assertion.connectionId(), org, pending.revisionId());
     }
 
     private ActiveConnection requireActiveConnection(String publicHandle, String connectionId, String organizationId,
@@ -265,8 +376,20 @@ public class EnterpriseLoginCallbackService {
         return new ActiveConnection(connection, organization);
     }
 
+    private static String enterpriseProvider(LoginConnection connection) {
+        if (connection.workplace() != null) return connection.workplace().providerPrefix() + connection.getId();
+        return (connection.isDingtalk() ? IdentitySessionOriginService.DINGTALK_PROVIDER_PREFIX
+                : connection.isFeishu() ? IdentitySessionOriginService.FEISHU_PROVIDER_PREFIX
+                : "enterprise-oidc:") + connection.getId();
+    }
+
     private void lockActiveConnection(PendingLogin pending, String organizationId) {
-        requireRollout(organizationId);
+        boolean internal = SubjectType.WECOM.equals(pending.assertion().subject().type());
+        if (!internal) requireRollout(organizationId);
+        if (SubjectType.DINGTALK.equals(pending.assertion().subject().type())
+                && activation.modeFor(Optional.of(organizationId)) != IdentityCoreMode.ACTIVE) {
+            throw EnterpriseLoginConfirmationStore.unavailable();
+        }
         // Match the management writer's organization-then-connection lock order.
         organizations.findByIdForUpdate(organizationId)
                 .filter(item -> item.getStatus() == OrganizationStatus.ACTIVE)
@@ -276,9 +399,13 @@ public class EnterpriseLoginCallbackService {
         var connection = pending.selfLink() == null
                 ? connections.findByOrganizationIdAndIdForRead(organizationId, connectionId)
                 : connections.lockByOrganizationIdAndId(organizationId, connectionId);
-        connection.filter(item -> pending.publicHandle().equals(item.getPublicHandle()))
-                .filter(item -> isActiveRevision(item, pending.revisionId()))
+        var current = connection.filter(item -> pending.publicHandle().equals(item.getPublicHandle()))
                 .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
+        if (internal) {
+            workplace.requireCurrent(current, pending);
+        } else if (!isActiveRevision(current, pending.revisionId())) {
+            throw EnterpriseLoginConfirmationStore.unavailable();
+        }
     }
 
     private void requireRollout(String organizationId) {
@@ -288,7 +415,69 @@ public class EnterpriseLoginCallbackService {
     }
 
     private static boolean isActiveRevision(LoginConnection connection, String revisionId) {
-        return connection.getStatus() == LoginConnectionStatus.ACTIVE && revisionId.equals(connection.getActiveRevisionId());
+        boolean supported = LoginConnection.OIDC_ADAPTER_KEY.equals(connection.getAdapterKey())
+                || LoginConnection.FEISHU_ADAPTER_KEY.equals(connection.getAdapterKey())
+                || LoginConnection.DINGTALK_ADAPTER_KEY.equals(connection.getAdapterKey());
+        return supported
+                && connection.getStatus() == LoginConnectionStatus.ACTIVE
+                && revisionId.equals(connection.getActiveRevisionId());
+    }
+
+    private void issueDingtalkSession(String organizationId, PendingLogin pending,
+                                      EnterpriseIdentityAssociation association, HttpServletRequest request) {
+        boolean[] sessionStarted = {false};
+        try {
+            transactionTemplate.executeWithoutResult(status -> {
+                requireRollout(organizationId);
+                if (activation.modeFor(Optional.of(organizationId)) != IdentityCoreMode.ACTIVE) {
+                    throw EnterpriseLoginConfirmationStore.unavailable();
+                }
+                Organization organization = organizations.findByIdForUpdate(organizationId)
+                        .filter(item -> item.getStatus() == OrganizationStatus.ACTIVE)
+                        .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
+                String connectionId = pending.assertion().connectionId();
+                LoginConnection connection = connections.lockByOrganizationIdAndId(organizationId, connectionId)
+                        .filter(item -> pending.publicHandle().equals(item.getPublicHandle()))
+                        .filter(item -> isActiveRevision(item, pending.revisionId()))
+                        .filter(LoginConnection::isDingtalk)
+                        .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
+                UserAccount account = accounts.findLockedFreshById(association.userId())
+                        .filter(UserAccount::isActive)
+                        .filter(user -> !user.isSystemAccount() && user.getMergedToUserId() == null)
+                        .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
+                var membership = memberships.findByOrganizationIdAndId(organizationId, association.membershipId())
+                        .filter(item -> account.getId().equals(item.getUserId()))
+                        .filter(item -> item.getStatus() == OrganizationMembershipStatus.ACTIVE)
+                        .orElseThrow(EnterpriseLoginConfirmationStore::unavailable);
+                if (!memberships.lockActiveAuthorityForRead(
+                        organizationId, membership.getId(), account.getId(), membership.getAuthorityVersion())) {
+                    throw EnterpriseLoginConfirmationStore.unavailable();
+                }
+                Set<String> platformRoles = new HashSet<>();
+                roles.findByUserId(account.getId()).forEach(binding -> platformRoles.add(binding.getRole().getCode()));
+                PlatformPrincipal principal = new PlatformPrincipal(account.getId(), account.getDisplayName(),
+                        account.getEmail(), account.getAvatarUrl(),
+                        IdentitySessionOriginService.DINGTALK_PROVIDER_PREFIX + connection.getId(),
+                        PlatformRoleDefaults.withDefaultUserRole(platformRoles));
+                sessionStarted[0] = true;
+                sessions.establishSession(principal, request, true);
+                var session = request.getSession();
+                session.setAttribute("enterprise.organizationId", organizationId);
+                session.setAttribute("enterprise.connectionId", connection.getId());
+                session.setAttribute("enterprise.membershipId", membership.getId());
+                sessionOrigins.recordDingtalk(session.getId(), account.getId(), organization, membership,
+                        connection.getId(), pending.revisionId(), association, connection.getDingtalkRevokedAt());
+            });
+        } catch (RuntimeException failure) {
+            if (sessionStarted[0]) {
+                SecurityContextHolder.clearContext();
+                var session = request.getSession(false);
+                if (session != null) {
+                    session.invalidate();
+                }
+            }
+            throw failure;
+        }
     }
 
     private static IdentityAssertion assertion(
@@ -333,6 +522,10 @@ public class EnterpriseLoginCallbackService {
         return null;
     }
 
+    private static String subjectValue(PendingLogin pending) {
+        return pending.assertion().subject().value();
+    }
+
     private static String accountName(JWTClaimsSet idToken, JsonNode userInfo) {
         String[] candidates = {firstText(idToken, "preferred_username"), userInfo.path("preferred_username").textValue(),
                 firstText(idToken, "name"), userInfo.path("name").textValue()};
@@ -366,7 +559,8 @@ public class EnterpriseLoginCallbackService {
 
     private record ActiveConnection(LoginConnection connection, Organization organization) {}
 
-    public record Confirmation(String organizationName, String accountName, boolean linking) {}
+    public record Confirmation(String organizationName, String accountName, boolean linking, String protocol,
+                               String destination) {}
 
     public static final class SelfLinkCallbackRejected extends RuntimeException {
         private SelfLinkCallbackRejected() {

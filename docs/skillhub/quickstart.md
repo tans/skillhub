@@ -1,10 +1,14 @@
 # 快速开始：安装并使用技能
 
+[English](en/quickstart.md) · [日本語](ja/quickstart.md)
+
 本页从已有可访问的注册中心开始，完成单个技能的安装、Agent 发现及首次使用检查。不涉及部署注册中心或发布技能。流程终点是 Agent 能读取技能并完成一次具体任务，而不只是 CLI 返回安装成功。
 
 ![选择注册中心、安装文件、确认发现与验收执行的顺序](/diagrams/first-install-flow.svg)
 
 图：每一步均有独立完成标准；后一步失败时，应先定位对应阶段，而不是重新安装全部内容。
+
+使用 DeepSeek Harness Web 时，可按 [SkillHub 插件快速上手](https://github.com/iflytek/skillhub/blob/main/plugins/dsh/QUICKSTART.md#中文) 在 DSH 内浏览和安装技能。
 
 ## 前置准备
 

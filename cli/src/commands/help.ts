@@ -37,12 +37,18 @@ export const commands = {
     usage: 'skillhub search [query] [--limit <n>] [--registry <url>] [--token <token>] [--json]',
     examples: ['skillhub search', 'skillhub search pdf', 'skillhub search pdf --token sk_xxx']
   },
+  discover: {
+    summary: 'Find installable skill versions for a task',
+    usage: 'skillhub discover <task> [--limit <n>] [--top-k <n>] [--cursor <cursor>] [--locale <tag>] [--namespace <slug>] [--source <source>] [--registry <url>] [--token <token>] [--json]',
+    examples: ['skillhub discover "Review a contract" --limit 5', 'skillhub discover "整理会议纪要" --locale zh --json']
+  },
   install: {
     summary: 'Install a skill locally',
-    usage: 'skillhub install <coordinate> [--scope <user|project>] [--namespace <slug>] [--version <v>] [--agent <profile>] [--dir <path>] [--force] [--registry <url>] [--token <token>] [--json]',
+    usage: 'skillhub install <coordinate> [--scope <user|project>] [--namespace <slug>] [--version <v>] [--skill-id <id>] [--agent <profile>] [--dir <path>] [--force] [--registry <url>] [--token <token>] [--json]',
     examples: [
       'skillhub install pdf-parser',
       'skillhub install team/my-skill',
+      'skillhub install team/my-skill --skill-id 123',
       'skillhub install @team/my-skill',
       'skillhub install team--my-skill',
       'skillhub install pdf-parser --scope user',
@@ -118,8 +124,8 @@ export const commands = {
   },
   publish: {
     summary: 'Publish a local skill package',
-    usage: 'skillhub publish <path> [--namespace <slug>] [--visibility <public|namespace-only|private>] [--changelog <text>] [--dry-run] [--registry <url>] [--token <token>] [--json]',
-    examples: ['skillhub publish ./my-skill', 'skillhub publish ./my-skill --namespace myspace', 'skillhub publish ./my-skill --changelog "Fixed the parser"']
+    usage: 'skillhub publish <path> [--namespace <slug>] [--visibility <public|namespace-only|private>] [--changelog <text>] [--skill-id <id>] [--dry-run] [--registry <url>] [--token <token>] [--json]',
+    examples: ['skillhub publish ./my-skill', 'skillhub publish ./my-skill --namespace myspace', 'skillhub publish ./my-skill --skill-id 123', 'skillhub publish ./my-skill --changelog "Fixed the parser"']
   },
   update: {
     summary: 'Check or update CLI itself',

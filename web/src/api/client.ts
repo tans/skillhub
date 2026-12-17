@@ -86,6 +86,10 @@ type RuntimeConfig = {
   authSessionBootstrapProvider?: string
   authSessionBootstrapAuto?: string
   authEnterpriseOidcEnabled?: string
+  authEnterpriseLdapEnabled?: string
+  authEnterpriseCasEnabled?: string
+  authEnterpriseSamlEnabled?: string
+  authEnterpriseGatewayEnabled?: string
   analytics?: unknown
 }
 
@@ -153,7 +157,7 @@ function withCsrf(headers?: HeadersInit): HeadersInit {
   return merged
 }
 
-async function ensureCsrfHeaders(headers?: HeadersInit): Promise<HeadersInit> {
+export async function ensureCsrfHeaders(headers?: HeadersInit): Promise<HeadersInit> {
   if (!getCsrfToken()) {
     await client.GET('/api/v1/auth/providers', {
       headers: withRequestHeaders(),
@@ -181,6 +185,11 @@ function unwrapOpenApiResponse<T>(data: unknown, error: unknown, response: Respo
 
 export function getCsrfHeaders(headers?: HeadersInit): HeadersInit {
   return withCsrf(headers)
+}
+
+export async function discoverSkills(body: components['schemas']['SkillDiscoveryRequest'], signal?: AbortSignal) {
+  const { data, error, response } = await client.POST('/api/v1/skills/discover', { body, signal, headers: await ensureCsrfHeaders() })
+  return unwrapOpenApiResponse<components['schemas']['SkillDiscoveryResponse']>(data, error, response)
 }
 
 type GithubSyncPage<T> = { items?: T[]; total?: number; page?: number; size?: number }
@@ -627,12 +636,37 @@ export function getEnterpriseOidcRuntimeConfig(): { enabled: boolean } {
   return { enabled: parseBooleanFlag(getRuntimeConfig().authEnterpriseOidcEnabled) }
 }
 
+export function getEnterpriseLdapRuntimeConfig(): { enabled: boolean } {
+  const runtime = getRuntimeConfig().authEnterpriseLdapEnabled
+  const vite = import.meta.env.VITE_AUTH_ENTERPRISE_LDAP_ENABLED
+  return { enabled: parseBooleanFlag(import.meta.env.DEV && vite !== undefined ? vite : runtime || vite) }
+}
+
+export function getEnterpriseCasRuntimeConfig(): { enabled: boolean } {
+  const runtime = getRuntimeConfig().authEnterpriseCasEnabled
+  const vite = import.meta.env.VITE_AUTH_ENTERPRISE_CAS_ENABLED
+  return { enabled: parseBooleanFlag(import.meta.env.DEV && vite !== undefined ? vite : runtime || vite) }
+}
+
+export function getEnterpriseSamlRuntimeConfig(): { enabled: boolean } {
+  const runtime = getRuntimeConfig().authEnterpriseSamlEnabled
+  const vite = import.meta.env.VITE_AUTH_ENTERPRISE_SAML_ENABLED
+  return { enabled: parseBooleanFlag(import.meta.env.DEV && vite !== undefined ? vite : runtime || vite) }
+}
+
+export function getEnterpriseGatewayRuntimeConfig(): { enabled: boolean } {
+  const runtime = getRuntimeConfig().authEnterpriseGatewayEnabled
+  const vite = import.meta.env.VITE_AUTH_ENTERPRISE_GATEWAY_ENABLED
+  return { enabled: parseBooleanFlag(import.meta.env.DEV && vite !== undefined ? vite : runtime || vite) }
+}
+
 type ApiEnvelope<T> = {
   code: number
   msg: string
   data: T
   timestamp: string
   requestId: string
+  errorCode?: string
 }
 
 type RequestWithTimeout = RequestInit & {
@@ -697,7 +731,7 @@ export async function fetchJson<T>(input: RequestInfo | URL, init?: RequestWithT
   }
 
   if (!response.ok || json.code !== 0) {
-    throw new ApiError(json.msg || `HTTP ${response.status}`, response.status, json.msg, json.msg)
+    throw new ApiError(json.msg || `HTTP ${response.status}`, response.status, json.msg, json.msg, json.errorCode, json.data, json.requestId)
   }
 
   return json.data
@@ -763,6 +797,12 @@ export async function getCurrentUser(): Promise<User | null> {
 export type EnterpriseLoginConfirmation = components['schemas']['EnterpriseLoginConfirmationResponse']
 export type EnterpriseLoginConfirmationAction = 'continue' | 'switch-account' | 'cancel'
 
+type JsonRequest<Operation extends { requestBody: { content: { 'application/json': unknown } } }> =
+  Operation['requestBody']['content']['application/json']
+type EnvelopeData<Operation extends { responses: { 200: { content: { '*/*': { data?: unknown } } } } }> =
+  NonNullable<Operation['responses'][200]['content']['*/*']['data']>
+type EnterpriseLdapLogin = paths['/api/v1/auth/enterprise/ldap/{publicHandle}/login']['post']
+
 export const authApi = {
   getMe: getCurrentUser,
 
@@ -798,12 +838,23 @@ export const authApi = {
       }))
   },
 
-  async discoverEnterprise(identifier: string, returnTo?: string): Promise<EnterpriseLoginDiscovery> {
-    return fetchJson<EnterpriseLoginDiscovery>('/api/v1/auth/enterprise/discovery', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ identifier, returnTo }),
+  async discoverEnterprise(body: components['schemas']['EnterpriseLoginDiscoveryRequest'], signal: AbortSignal): Promise<EnterpriseLoginDiscovery> {
+    const { data, error, response } = await client.POST('/api/v1/auth/enterprise/discovery', {
+      body, signal, cache: 'no-store', headers: withRequestHeaders(),
     })
+    if (response.status === 429) {
+      const seconds = Number(response.headers.get('Retry-After'))
+      throw Object.assign(new ApiError('error.rateLimit.exceeded', 429), {
+        retryAfterSeconds: Number.isSafeInteger(seconds) && seconds > 0 ? seconds : undefined,
+      })
+    }
+    return unwrapOpenApiResponse<EnterpriseLoginDiscovery>(data, error, response)
+  },
+
+  loginEnterpriseLdap(publicHandle: string, request: JsonRequest<EnterpriseLdapLogin>, signal: AbortSignal) {
+    return postEnterpriseCredentials<EnvelopeData<EnterpriseLdapLogin>>(
+      `/api/v1/auth/enterprise/ldap/${encodeURIComponent(publicHandle)}/login`, request, signal,
+    )
   },
 
   getEnterpriseLoginConfirmation(attempt: string, signal?: AbortSignal): Promise<EnterpriseLoginConfirmation> {
@@ -1020,6 +1071,10 @@ export const skillAvatarApi = {
 }
 
 export const accountApi = {
+  async getMergeOverview(signal?: AbortSignal) {
+    return fetchJson<components['schemas']['AccountMergeOverviewResponse']>('/api/v1/account/merge/overview', { signal })
+  },
+
   async initiateMerge(request: MergeInitiateRequest): Promise<MergeInitiateResponse> {
     return fetchJson<MergeInitiateResponse>('/api/v1/account/merge/initiate', {
       method: 'POST',
@@ -1373,6 +1428,55 @@ type ConnectionCredential = components['schemas']['LoginConnectionSecretRequest'
 type ConnectionProbe = components['schemas']['LoginConnectionTestResponse']
 type ConnectionConfirmation = components['schemas']['ConfirmedConnectionActionRequest']
 
+type LdapCreate = paths['/api/v1/organizations/{organizationId}/login-connections/ldap']['post']
+type LdapRevisions = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-revisions']
+type LdapEmployeeCheck = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/revisions/{revisionId}/ldap-employee-check']['post']
+export type LdapConnectionConfiguration = NonNullable<JsonRequest<LdapCreate>['configuration']>
+
+type CasCreate = paths['/api/v1/organizations/{organizationId}/login-connections/cas']['post']
+type CasRevisions = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-revisions']
+export type CasConnectionConfiguration = NonNullable<JsonRequest<CasCreate>['configuration']>
+type CasRegistrations = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-registrations']
+type CasRegistrationCandidates = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-registrations/candidates']['get']
+type GatewayCreate = paths['/api/v1/organizations/{organizationId}/login-connections/gateway']['post']
+type GatewayRevisions = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/gateway-revisions']
+export type GatewayConnectionConfiguration = NonNullable<JsonRequest<GatewayCreate>['configuration']>
+type GatewayRegistrations = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/gateway-registrations']
+type GatewayRegistrationCandidates = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/gateway-registrations/candidates']['get']
+type GatewayTrial = paths['/api/v1/organizations/{organizationId}/gateway-connections/{connectionId}/trial']['post']
+type FeishuCreate = paths['/api/v1/organizations/{organizationId}/login-connections/feishu']['post']
+type FeishuRevisions = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/feishu-revisions']
+type FeishuRegistrations = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/feishu-registrations']
+type FeishuRegistrationCandidates = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/feishu-registrations/candidates']['get']
+export type WorkplaceProvider = 'wecom'
+type CorporateProvider = WorkplaceProvider
+type WorkplaceCreate = paths['/api/v1/organizations/{organizationId}/login-connections/{provider}']['post']
+type WorkplaceRevision = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/{provider}-revisions']['post']
+type RegistrationRoute = 'feishu' | '{provider}'
+type WorkplaceRegistrations = paths[`/api/v1/organizations/{organizationId}/login-connections/{connectionId}/${RegistrationRoute}-registrations`]
+type WorkplaceCandidates = paths[`/api/v1/organizations/{organizationId}/login-connections/{connectionId}/${RegistrationRoute}-registrations/candidates`]['get']
+export type FeishuConnectionConfiguration = components['schemas']['FeishuLoginConnectionSettings']
+type DingtalkCreate = paths['/api/v1/organizations/{organizationId}/login-connections/dingtalk']['post']
+type DingtalkRevisions = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/dingtalk-revisions']
+type DingtalkRegistrations = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/dingtalk-registrations']
+type DingtalkRegistrationCandidates = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/dingtalk-registrations/candidates']['get']
+export type DingTalkConnectionConfiguration = components['schemas']['DingTalkLoginConnectionSettings']
+type CasBindings = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-bindings']['get']
+type CasBindingRevoke = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/cas-bindings/{bindingId}/revoke']['post']
+type CasLinkOptions = paths['/api/v1/organizations/{organizationId}/cas-self-link/options']['get']
+type CasLinkPrepare = paths['/api/v1/organizations/{organizationId}/cas-self-link/{connectionId}/prepare']['post']
+
+type LdapRegistrationBase = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-registrations']
+type LdapRegistrationCandidates = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-registrations/candidates']['get']
+type LdapRegistrationLookup = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-registrations/lookup']['post']
+type LdapRegistrationConfirm = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-registrations/confirm']['post']
+
+type LdapLinkOptions = paths['/api/v1/organizations/{organizationId}/ldap-link-options']['get']
+type LdapLinkPrepare = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-link/prepare']['post']
+type LdapBindings = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-bindings']['get']
+type LdapBindingRevoke = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-bindings/{bindingId}/revoke']['post']
+type LdapLinkConfirm = paths['/api/v1/organizations/{organizationId}/login-connections/{connectionId}/ldap-link/confirm']['post']
+
 export const organizationOidcLinkApi = {
   options(organizationId: string, signal?: AbortSignal) {
     return fetchJson<components['schemas']['OrganizationOidcLinkOptionsResponse']>(
@@ -1383,6 +1487,101 @@ export const organizationOidcLinkApi = {
   async start(organizationId: string, publicHandle: string, password: string, signal: AbortSignal) {
     return fetchJson<components['schemas']['OrganizationOidcLinkStartResponse']>(
       `/api/v1/organizations/${encodeURIComponent(organizationId)}/oidc-link/start`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ publicHandle, password } satisfies components['schemas']['OrganizationOidcLinkStartRequest']),
+        cache: 'no-store',
+        signal,
+      },
+    )
+  },
+}
+
+export const organizationFeishuLinkApi = {
+  options(organizationId: string, signal?: AbortSignal) {
+    return fetchJson<components['schemas']['OrganizationOidcLinkOptionsResponse']>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/feishu-link/options`,
+      { cache: 'no-store', signal },
+    )
+  },
+  async oidcStart(organizationId: string, publicHandle: string, signal: AbortSignal) {
+    return fetchJson<components['schemas']['OrganizationOidcLinkStartResponse']>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/feishu-link/oidc/start`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ publicHandle } satisfies components['schemas']['OrganizationFeishuOidcLinkStartRequest']),
+        cache: 'no-store',
+        signal,
+      },
+    )
+  },
+  async start(organizationId: string, publicHandle: string, password: string, signal: AbortSignal) {
+    return fetchJson<components['schemas']['OrganizationOidcLinkStartResponse']>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/feishu-link/start`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ publicHandle, password } satisfies components['schemas']['OrganizationOidcLinkStartRequest']),
+        cache: 'no-store',
+        signal,
+      },
+    )
+  },
+}
+
+export function workplaceLinkApi(provider: WorkplaceProvider) {
+  return {
+    options(organizationId: string, signal?: AbortSignal) {
+      return fetchJson<components['schemas']['OrganizationOidcLinkOptionsResponse']>(
+        `/api/v1/organizations/${encodeURIComponent(organizationId)}/${provider}-link/options`,
+        { cache: 'no-store', signal },
+      )
+    },
+    async oidcStart(organizationId: string, publicHandle: string, signal: AbortSignal) {
+      return fetchJson<components['schemas']['OrganizationOidcLinkStartResponse']>(
+        `/api/v1/organizations/${encodeURIComponent(organizationId)}/${provider}-link/oidc/start`, {
+          method: 'POST',
+          headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ publicHandle } satisfies components['schemas']['OrganizationFeishuOidcLinkStartRequest']),
+          cache: 'no-store',
+          signal,
+        },
+      )
+    },
+    async start(organizationId: string, publicHandle: string, password: string, signal: AbortSignal) {
+      return fetchJson<components['schemas']['OrganizationOidcLinkStartResponse']>(
+        `/api/v1/organizations/${encodeURIComponent(organizationId)}/${provider}-link/start`, {
+          method: 'POST',
+          headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ publicHandle, password } satisfies components['schemas']['OrganizationOidcLinkStartRequest']),
+          cache: 'no-store',
+          signal,
+        },
+      )
+    },
+  }
+}
+
+export const organizationDingtalkLinkApi = {
+  options(organizationId: string, signal?: AbortSignal) {
+    return fetchJson<components['schemas']['OrganizationOidcLinkOptionsResponse']>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/dingtalk-link/options`,
+      { cache: 'no-store', signal },
+    )
+  },
+  async oidcStart(organizationId: string, publicHandle: string, signal: AbortSignal) {
+    return fetchJson<components['schemas']['OrganizationOidcLinkStartResponse']>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/dingtalk-link/oidc/start`, {
+        method: 'POST',
+        headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ publicHandle } satisfies components['schemas']['OrganizationDingTalkOidcLinkStartRequest']),
+        cache: 'no-store',
+        signal,
+      },
+    )
+  },
+  async start(organizationId: string, publicHandle: string, password: string, signal: AbortSignal) {
+    return fetchJson<components['schemas']['OrganizationOidcLinkStartResponse']>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/dingtalk-link/start`, {
         method: 'POST',
         headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ publicHandle, password } satisfies components['schemas']['OrganizationOidcLinkStartRequest']),
@@ -1476,6 +1675,97 @@ async function postConnection<T>(path: string, body?: object): Promise<T> {
   })
 }
 
+async function postEnterpriseCredentials<T>(path: string, body: object, signal: AbortSignal): Promise<T> {
+  return fetchJson<T>(path, {
+    method: 'POST',
+    headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(body),
+    cache: 'no-store',
+    mode: 'same-origin',
+    redirect: 'error',
+    signal,
+  })
+}
+
+type EnrollmentSchema = components['schemas']
+export type EnrollmentPolicy = EnrollmentSchema['NamespaceEnrollmentPolicyResponse']
+export type EnrollmentTarget = EnrollmentSchema['NamespaceEnrollmentTargetResponse']
+export type EnrollmentSource = EnrollmentSchema['NamespaceEnrollmentSourceResponse']
+export type EnrollmentImpactRequest = EnrollmentSchema['NamespaceEnrollmentImpactRequest']
+export type EnrollmentImpact = EnrollmentSchema['NamespaceEnrollmentImpactResponse']
+export type EnrollmentBackfillPreview = EnrollmentSchema['NamespaceEnrollmentBackfillPreviewResponse']
+export type EnrollmentBackfillRun = EnrollmentSchema['NamespaceEnrollmentBackfillRunResponse']
+export type EnrollmentBackfillItem = EnrollmentSchema['NamespaceEnrollmentBackfillItemResponse']
+export type EnrollmentGrant = EnrollmentSchema['NamespaceEnrollmentGrantResponse']
+export type EnrollmentAuditEvent = EnrollmentSchema['NamespaceEnrollmentAuditResponse']
+export type EnrollmentAuditFilters = Omit<NonNullable<paths['/api/v1/admin/namespace-enrollment/policies/{policyId}/audit']['get']['parameters']['query']>, 'page' | 'size'>
+
+const enrollmentPaging = (page: number, size: number) => new URLSearchParams({ page: String(page), size: String(size) })
+const readEnrollment = <T,>(path: string, signal?: AbortSignal) => fetchJson<T>(path, { cache: 'no-store', signal })
+
+export class NamespaceEnrollmentApi {
+  private readonly scope: string
+
+  constructor(organizationId?: string) {
+    this.scope = organizationId === undefined
+      ? '/api/v1/admin/namespace-enrollment'
+      : `/api/v1/organizations/${encodeURIComponent(organizationId)}/namespace-enrollment`
+  }
+
+  private policy(id: number) {
+    return `${this.scope}/policies/${id}`
+  }
+
+  list = (signal?: AbortSignal) => readEnrollment<EnrollmentSchema['NamespaceEnrollmentPolicyListResponse']>(`${this.scope}/policies`, signal)
+  targets(q: string, page: number, size: number, signal?: AbortSignal) {
+    const params = enrollmentPaging(page, size)
+    if (q) params.set('q', q)
+    return readEnrollment<EnrollmentSchema['NamespaceEnrollmentTargetPageResponse']>(`${this.scope}/targets?${params}`, signal)
+  }
+  sources = (signal?: AbortSignal) => readEnrollment<EnrollmentSource[]>(`${this.scope}/sources`, signal)
+  create = (body: EnrollmentSchema['NamespaceEnrollmentCreatePolicyRequest']) => postConnection<EnrollmentPolicy>(`${this.scope}/policies`, body)
+  enable = (id: number, body: EnrollmentSchema['NamespaceEnrollmentVersionRequest']) => postConnection<EnrollmentPolicy>(`${this.policy(id)}/enable`, body)
+  pause = (id: number, body: EnrollmentSchema['NamespaceEnrollmentVersionRequest']) => postConnection<EnrollmentPolicy>(`${this.policy(id)}/pause`, body)
+  previewImpact = (id: number, body: EnrollmentImpactRequest) => postConnection<EnrollmentImpact>(`${this.policy(id)}/impact-preview`, body)
+  applyImpact = (id: number, body: EnrollmentSchema['NamespaceEnrollmentImpactConfirmRequest']) => postConnection<EnrollmentPolicy>(`${this.policy(id)}/impact-confirm`, body)
+  createPreview = (id: number, body: EnrollmentSchema['NamespaceEnrollmentBackfillPreviewRequest']) =>
+    postConnection<EnrollmentBackfillPreview>(`${this.policy(id)}/backfill/previews`, body)
+  preview = (id: number, previewId: string, page: number, size: number, signal?: AbortSignal) =>
+    readEnrollment<EnrollmentBackfillPreview>(`${this.policy(id)}/backfill/previews/${encodeURIComponent(previewId)}?${enrollmentPaging(page, size)}`, signal)
+  confirm = (id: number, previewId: string, body: EnrollmentSchema['NamespaceEnrollmentBackfillConfirmRequest']) =>
+    postConnection<EnrollmentBackfillRun>(`${this.policy(id)}/backfill/previews/${encodeURIComponent(previewId)}/confirm`, body)
+  runs = (id: number, page: number, size: number, signal?: AbortSignal) =>
+    readEnrollment<EnrollmentSchema['NamespaceEnrollmentRunPageResponse']>(`${this.policy(id)}/backfill/runs?${enrollmentPaging(page, size)}`, signal)
+  run = (id: number, runId: string, page: number, size: number, signal?: AbortSignal) =>
+    readEnrollment<EnrollmentBackfillRun>(`${this.policy(id)}/backfill/runs/${encodeURIComponent(runId)}?${enrollmentPaging(page, size)}`, signal)
+  retry = (id: number, runId: string) => postConnection<EnrollmentBackfillRun>(`${this.policy(id)}/backfill/runs/${encodeURIComponent(runId)}/retry`)
+  grants = (id: number, page: number, size: number, signal?: AbortSignal) =>
+    readEnrollment<EnrollmentSchema['NamespaceEnrollmentGrantPageResponse']>(`${this.policy(id)}/grants?${enrollmentPaging(page, size)}`, signal)
+  revoke = (id: number, grantId: number, body: EnrollmentSchema['NamespaceEnrollmentVersionRequest']) =>
+    postConnection<EnrollmentGrant>(`${this.policy(id)}/grants/${grantId}/revoke`, body)
+  work = (id: number, page: number, size: number, signal?: AbortSignal) =>
+    readEnrollment<EnrollmentSchema['NamespaceEnrollmentWorkPageResponse']>(`${this.policy(id)}/work?${enrollmentPaging(page, size)}`, signal)
+  retryWork = (id: number, workId: number) =>
+    postConnection<EnrollmentSchema['NamespaceEnrollmentWorkResponse']>(`${this.policy(id)}/work/${workId}/retry`)
+  audit(id: number, page: number, size: number, filters: EnrollmentAuditFilters, signal?: AbortSignal) {
+    const params = enrollmentPaging(page, size)
+    if (filters.userId) params.set('userId', filters.userId)
+    if (filters.namespaceId !== undefined) params.set('namespaceId', String(filters.namespaceId))
+    if (filters.sourceKey) params.set('sourceKey', filters.sourceKey)
+    if (filters.action) params.set('action', filters.action)
+    if (filters.revision !== undefined) params.set('revision', String(filters.revision))
+    if (filters.result) params.set('result', filters.result)
+    return readEnrollment<EnrollmentSchema['NamespaceEnrollmentAuditPageResponse']>(`${this.policy(id)}/audit?${params}`, signal)
+  }
+
+  memberAccess(slug: string, userId: string, signal?: AbortSignal) {
+    const params = new URLSearchParams({ userId })
+    return readEnrollment<EnrollmentSchema['NamespaceEnrollmentMemberAccessResponse']>(
+      `${this.scope}/targets/${encodeURIComponent(slug)}/member-access?${params}`, signal,
+    )
+  }
+}
+
 export type OidcPreauthorizationCandidate = components['schemas']['OidcPreauthorizationCandidateResponse']
 type OidcPreauthorizationRequest = components['schemas']['OidcPreauthorizationRequest']
 
@@ -1515,11 +1805,71 @@ export const organizationConnectionApi = {
   revise(organizationId: string, connectionId: string, revision: ConnectionRevision) {
     return postConnection<OrganizationLoginConnection>(`${connectionPath(organizationId, connectionId)}/revisions`, revision)
   },
+  createLdap(organizationId: string, body: JsonRequest<LdapCreate>) {
+    return postConnection<EnvelopeData<LdapCreate>>(`${connectionPath(organizationId)}/ldap`, body)
+  },
+  reviseLdap(organizationId: string, connectionId: string, body: JsonRequest<LdapRevisions['post']>) {
+    return postConnection<EnvelopeData<LdapRevisions['post']>>(`${connectionPath(organizationId, connectionId)}/ldap-revisions`, body)
+  },
+  ldapRevisions(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<LdapRevisions['get']>>(
+      `${connectionPath(organizationId, connectionId)}/ldap-revisions?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  createFeishu(organizationId: string, body: JsonRequest<FeishuCreate>) {
+    return postConnection<EnvelopeData<FeishuCreate>>(`${connectionPath(organizationId)}/feishu`, body)
+  },
+  reviseFeishu(organizationId: string, connectionId: string, body: JsonRequest<FeishuRevisions['post']>) {
+    return postConnection<EnvelopeData<FeishuRevisions['post']>>(`${connectionPath(organizationId, connectionId)}/feishu-revisions`, body)
+  },
+  createDingtalk(organizationId: string, body: JsonRequest<DingtalkCreate>) {
+    return postConnection<EnvelopeData<DingtalkCreate>>(`${connectionPath(organizationId)}/dingtalk`, body)
+  },
+  reviseDingtalk(organizationId: string, connectionId: string, body: JsonRequest<DingtalkRevisions['post']>) {
+    return postConnection<EnvelopeData<DingtalkRevisions['post']>>(`${connectionPath(organizationId, connectionId)}/dingtalk-revisions`, body)
+  },
+  createWorkplace(organizationId: string, provider: CorporateProvider, body: JsonRequest<WorkplaceCreate>) {
+    return postConnection<EnvelopeData<WorkplaceCreate>>(`${connectionPath(organizationId)}/${provider}`, body)
+  },
+  reviseWorkplace(organizationId: string, connectionId: string, provider: CorporateProvider, body: JsonRequest<WorkplaceRevision>) {
+    return postConnection<EnvelopeData<WorkplaceRevision>>(`${connectionPath(organizationId, connectionId)}/${provider}-revisions`, body)
+  },
+  createCas(organizationId: string, body: JsonRequest<CasCreate>) {
+    return postConnection<EnvelopeData<CasCreate>>(`${connectionPath(organizationId)}/cas`, body)
+  },
+  reviseCas(organizationId: string, connectionId: string, body: JsonRequest<CasRevisions['post']>) {
+    return postConnection<EnvelopeData<CasRevisions['post']>>(`${connectionPath(organizationId, connectionId)}/cas-revisions`, body)
+  },
+  casRevisions(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<CasRevisions['get']>>(
+      `${connectionPath(organizationId, connectionId)}/cas-revisions?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  createGateway(organizationId: string, body: JsonRequest<GatewayCreate>) {
+    return postConnection<EnvelopeData<GatewayCreate>>(`${connectionPath(organizationId)}/gateway`, body)
+  },
+  reviseGateway(organizationId: string, connectionId: string, body: JsonRequest<GatewayRevisions['post']>) {
+    return postConnection<EnvelopeData<GatewayRevisions['post']>>(`${connectionPath(organizationId, connectionId)}/gateway-revisions`, body)
+  },
+  gatewayRevisions(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<GatewayRevisions['get']>>(
+      `${connectionPath(organizationId, connectionId)}/gateway-revisions?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  gatewayTrial(organizationId: string, connectionId: string, body: JsonRequest<GatewayTrial>) {
+    return postConnection<EnvelopeData<GatewayTrial>>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/gateway-connections/${encodeURIComponent(connectionId)}/trial`, body)
+  },
   writeSecret(organizationId: string, connectionId: string, revisionId: string, body: ConnectionCredential) {
     return postConnection<OrganizationLoginConnection>(`${connectionPath(organizationId, connectionId, revisionId)}/secret`, body)
   },
   test(organizationId: string, connectionId: string, revisionId: string) {
     return postConnection<ConnectionProbe>(`${connectionPath(organizationId, connectionId, revisionId)}/test`)
+  },
+  checkLdapEmployee(organizationId: string, connectionId: string, revisionId: string, body: JsonRequest<LdapEmployeeCheck>) {
+    return postConnection<EnvelopeData<LdapEmployeeCheck>>(
+      `${connectionPath(organizationId, connectionId, revisionId)}/ldap-employee-check`, body,
+    )
   },
   activate(organizationId: string, connectionId: string, revisionId: string) {
     return postConnection<OrganizationLoginConnection>(`${connectionPath(organizationId, connectionId, revisionId)}/activate`, {
@@ -1535,6 +1885,259 @@ export const organizationConnectionApi = {
     return postConnection<OrganizationLoginConnection>(`${connectionPath(organizationId, connectionId)}/${action}`, {
       confirmed: true,
     } satisfies ConnectionConfirmation)
+  },
+}
+
+function ldapRegistrationPath(organizationId: string, connectionId: string) {
+  return `${connectionPath(organizationId, connectionId)}/ldap-registrations`
+}
+
+export const organizationLdapRegistrationApi = {
+  list(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<LdapRegistrationBase['get']>>(
+      `${ldapRegistrationPath(organizationId, connectionId)}?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  candidates(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<LdapRegistrationCandidates>>(
+      `${ldapRegistrationPath(organizationId, connectionId)}/candidates?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  lookup(organizationId: string, connectionId: string, body: JsonRequest<LdapRegistrationLookup>) {
+    return postConnection<EnvelopeData<LdapRegistrationLookup>>(`${ldapRegistrationPath(organizationId, connectionId)}/lookup`, body)
+  },
+  confirm(organizationId: string, connectionId: string, body: JsonRequest<LdapRegistrationConfirm>) {
+    return postConnection<EnvelopeData<LdapRegistrationConfirm>>(`${ldapRegistrationPath(organizationId, connectionId)}/confirm`, body)
+  },
+  revoke(organizationId: string, connectionId: string, registrationId: string) {
+    return postConnection<void>(`${ldapRegistrationPath(organizationId, connectionId)}/${encodeURIComponent(registrationId)}/revoke`)
+  },
+}
+
+function casRegistrationPath(organizationId: string, connectionId: string) {
+  return `${connectionPath(organizationId, connectionId)}/cas-registrations`
+}
+
+export const organizationCasRegistrationApi = {
+  list(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<CasRegistrations['get']>>(
+      `${casRegistrationPath(organizationId, connectionId)}?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  candidates(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<CasRegistrationCandidates>>(
+      `${casRegistrationPath(organizationId, connectionId)}/candidates?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  register(organizationId: string, connectionId: string, body: JsonRequest<CasRegistrations['post']>) {
+    return postConnection<EnvelopeData<CasRegistrations['post']>>(casRegistrationPath(organizationId, connectionId), body)
+  },
+  async revoke(organizationId: string, connectionId: string, registrationId: string) {
+    return fetchJson<void>(`${casRegistrationPath(organizationId, connectionId)}/${encodeURIComponent(registrationId)}`, {
+      method: 'DELETE', headers: await ensureCsrfHeaders(),
+    })
+  },
+}
+
+function gatewayRegistrationPath(organizationId: string, connectionId: string) {
+  return `${connectionPath(organizationId, connectionId)}/gateway-registrations`
+}
+
+export const organizationGatewayRegistrationApi = {
+  list(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<GatewayRegistrations['get']>>(
+      `${gatewayRegistrationPath(organizationId, connectionId)}?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  candidates(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<GatewayRegistrationCandidates>>(
+      `${gatewayRegistrationPath(organizationId, connectionId)}/candidates?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  register(organizationId: string, connectionId: string, body: JsonRequest<GatewayRegistrations['post']>) {
+    return postConnection<EnvelopeData<GatewayRegistrations['post']>>(gatewayRegistrationPath(organizationId, connectionId), body)
+  },
+  async revoke(organizationId: string, connectionId: string, registrationId: string) {
+    return fetchJson<void>(`${gatewayRegistrationPath(organizationId, connectionId)}/${encodeURIComponent(registrationId)}`, {
+      method: 'DELETE', headers: await ensureCsrfHeaders(),
+    })
+  },
+}
+
+function feishuRegistrationPath(organizationId: string, connectionId: string) {
+  return `${connectionPath(organizationId, connectionId)}/feishu-registrations`
+}
+
+export const organizationFeishuRegistrationApi = {
+  list(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<FeishuRegistrations['get']>>(
+      `${feishuRegistrationPath(organizationId, connectionId)}?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  candidates(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<FeishuRegistrationCandidates>>(
+      `${feishuRegistrationPath(organizationId, connectionId)}/candidates?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  register(organizationId: string, connectionId: string, body: JsonRequest<FeishuRegistrations['post']>) {
+    return postConnection<EnvelopeData<FeishuRegistrations['post']>>(feishuRegistrationPath(organizationId, connectionId), body)
+  },
+  async revoke(organizationId: string, connectionId: string, registrationId: string) {
+    return fetchJson<void>(`${feishuRegistrationPath(organizationId, connectionId)}/${encodeURIComponent(registrationId)}`, {
+      method: 'DELETE', headers: await ensureCsrfHeaders(),
+    })
+  },
+}
+
+function dingtalkRegistrationPath(organizationId: string, connectionId: string) {
+  return `${connectionPath(organizationId, connectionId)}/dingtalk-registrations`
+}
+
+export const organizationDingtalkRegistrationApi = {
+  list(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<DingtalkRegistrations['get']>>(
+      `${dingtalkRegistrationPath(organizationId, connectionId)}?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  candidates(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<DingtalkRegistrationCandidates>>(
+      `${dingtalkRegistrationPath(organizationId, connectionId)}/candidates?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+    )
+  },
+  register(organizationId: string, connectionId: string, body: JsonRequest<DingtalkRegistrations['post']>) {
+    return postConnection<EnvelopeData<DingtalkRegistrations['post']>>(dingtalkRegistrationPath(organizationId, connectionId), body)
+  },
+  async revoke(organizationId: string, connectionId: string, registrationId: string) {
+    return fetchJson<void>(`${dingtalkRegistrationPath(organizationId, connectionId)}/${encodeURIComponent(registrationId)}`, {
+      method: 'DELETE', headers: await ensureCsrfHeaders(),
+    })
+  },
+}
+
+export function workplaceRegistrationApi(provider: WorkplaceProvider) {
+  function path(organizationId: string, connectionId: string) {
+    return `${connectionPath(organizationId, connectionId)}/${provider}-registrations`
+  }
+  return {
+    list(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+      return fetchJson<EnvelopeData<WorkplaceRegistrations['get']>>(
+        `${path(organizationId, connectionId)}?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+      )
+    },
+    candidates(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+      return fetchJson<EnvelopeData<WorkplaceCandidates>>(
+        `${path(organizationId, connectionId)}/candidates?page=${page}&size=${size}`, { signal, cache: 'no-store' },
+      )
+    },
+    register(organizationId: string, connectionId: string, body: JsonRequest<WorkplaceRegistrations['post']>) {
+      return postConnection<EnvelopeData<WorkplaceRegistrations['post']>>(path(organizationId, connectionId), body)
+    },
+    async revoke(organizationId: string, connectionId: string, registrationId: string) {
+      return fetchJson<void>(`${path(organizationId, connectionId)}/${encodeURIComponent(registrationId)}`, {
+        method: 'DELETE', headers: await ensureCsrfHeaders(),
+      })
+    },
+  }
+}
+
+export const organizationCasBindingApi = {
+  list(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<CasBindings>>(`${connectionPath(organizationId, connectionId)}/cas-bindings?page=${page}&size=${size}`, { signal, cache: 'no-store' })
+  },
+  revoke(organizationId: string, connectionId: string, bindingId: string) {
+    return postConnection<void>(`${connectionPath(organizationId, connectionId)}/cas-bindings/${encodeURIComponent(bindingId)}/revoke`, {
+      confirmed: true,
+    } satisfies JsonRequest<CasBindingRevoke>)
+  },
+}
+
+type SamlOptions = paths['/api/v1/organizations/{organizationId}/saml-self-link/options']['get']
+type SamlPrepare = paths['/api/v1/organizations/{organizationId}/saml-self-link/{connectionId}/prepare']['post']
+type SamlConfirmation = paths['/api/v1/auth/enterprise/saml/confirmations/{attempt}']['get']
+type SamlAccept = paths['/api/v1/auth/enterprise/saml/confirmations/{attempt}/accept']['post']
+
+export const employeeSamlApi = {
+  options(organizationId: string, signal: AbortSignal) {
+    return fetchJson<EnvelopeData<SamlOptions>>(`/api/v1/organizations/${encodeURIComponent(organizationId)}/saml-self-link/options`,
+      { signal, cache: 'no-store', mode: 'same-origin' })
+  },
+  prepare(organizationId: string, connectionId: string, body: JsonRequest<SamlPrepare>, signal: AbortSignal) {
+    return postEnterpriseCredentials<EnvelopeData<SamlPrepare>>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/saml-self-link/${encodeURIComponent(connectionId)}/prepare`, body, signal)
+  },
+  confirmation(attempt: string, signal: AbortSignal) {
+    return fetchJson<EnvelopeData<SamlConfirmation>>(`/api/v1/auth/enterprise/saml/confirmations/${encodeURIComponent(attempt)}`,
+      { signal, cache: 'no-store', mode: 'same-origin' })
+  },
+  async complete(attempt: string, action: 'accept' | 'cancel') {
+    return fetchJson<EnvelopeData<SamlAccept>>(`/api/v1/auth/enterprise/saml/confirmations/${encodeURIComponent(attempt)}/${action}`,
+      { method: 'POST', headers: await ensureCsrfHeaders(), cache: 'no-store', mode: 'same-origin' })
+  },
+}
+
+type GatewayOptions = paths['/api/v1/organizations/{organizationId}/gateway-self-link/options']['get']
+type GatewayPrepare = paths['/api/v1/organizations/{organizationId}/gateway-self-link/{connectionId}/prepare']['post']
+type GatewayConfirmation = paths['/api/v1/auth/enterprise/gateway/confirmations/{attempt}']['get']
+type GatewayAccept = paths['/api/v1/auth/enterprise/gateway/confirmations/{attempt}/accept']['post']
+
+export const employeeGatewayApi = {
+  options(organizationId: string, signal: AbortSignal) {
+    return fetchJson<EnvelopeData<GatewayOptions>>(`/api/v1/organizations/${encodeURIComponent(organizationId)}/gateway-self-link/options`,
+      { signal, cache: 'no-store', mode: 'same-origin' })
+  },
+  prepare(organizationId: string, connectionId: string, body: JsonRequest<GatewayPrepare>, signal: AbortSignal) {
+    return postEnterpriseCredentials<EnvelopeData<GatewayPrepare>>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/gateway-self-link/${encodeURIComponent(connectionId)}/prepare`, body, signal)
+  },
+  confirmation(attempt: string, signal: AbortSignal) {
+    return fetchJson<EnvelopeData<GatewayConfirmation>>(`/api/v1/auth/enterprise/gateway/confirmations/${encodeURIComponent(attempt)}`,
+      { signal, cache: 'no-store', mode: 'same-origin' })
+  },
+  async complete(attempt: string, action: 'accept' | 'cancel') {
+    return fetchJson<EnvelopeData<GatewayAccept>>(`/api/v1/auth/enterprise/gateway/confirmations/${encodeURIComponent(attempt)}/${action}`,
+      { method: 'POST', headers: await ensureCsrfHeaders(), cache: 'no-store', mode: 'same-origin' })
+  },
+}
+
+function casLinkPath(organizationId: string) {
+  return `/api/v1/organizations/${encodeURIComponent(organizationId)}/cas-self-link`
+}
+
+export const organizationCasLinkApi = {
+  options(organizationId: string, signal: AbortSignal) {
+    return fetchJson<EnvelopeData<CasLinkOptions>>(`${casLinkPath(organizationId)}/options`, { signal, cache: 'no-store', mode: 'same-origin' })
+  },
+  prepare(organizationId: string, connectionId: string, body: JsonRequest<CasLinkPrepare>, signal: AbortSignal) {
+    return postEnterpriseCredentials<EnvelopeData<CasLinkPrepare>>(
+      `${casLinkPath(organizationId)}/${encodeURIComponent(connectionId)}/prepare`, body, signal,
+    )
+  },
+}
+
+export const organizationLdapBindingApi = {
+  list(organizationId: string, connectionId: string, page: number, size: number, signal?: AbortSignal) {
+    return fetchJson<EnvelopeData<LdapBindings>>(`${connectionPath(organizationId, connectionId)}/ldap-bindings?page=${page}&size=${size}`, { signal, cache: 'no-store' })
+  },
+  revoke(organizationId: string, connectionId: string, bindingId: string) {
+    return postConnection<void>(`${connectionPath(organizationId, connectionId)}/ldap-bindings/${encodeURIComponent(bindingId)}/revoke`, {
+      confirmed: true,
+    } satisfies JsonRequest<LdapBindingRevoke>)
+  },
+}
+
+export const organizationLdapLinkApi = {
+  options(organizationId: string, signal: AbortSignal) {
+    return fetchJson<EnvelopeData<LdapLinkOptions>>(
+      `/api/v1/organizations/${encodeURIComponent(organizationId)}/ldap-link-options`, { signal, cache: 'no-store', mode: 'same-origin' },
+    )
+  },
+  prepare(organizationId: string, connectionId: string, body: JsonRequest<LdapLinkPrepare>, signal: AbortSignal) {
+    return postEnterpriseCredentials<EnvelopeData<LdapLinkPrepare>>(
+      `${connectionPath(organizationId, connectionId)}/ldap-link/prepare`, body, signal,
+    )
+  },
+  complete(organizationId: string, connectionId: string, action: 'confirm' | 'cancel', body: JsonRequest<LdapLinkConfirm>, signal: AbortSignal) {
+    return postEnterpriseCredentials<void>(`${connectionPath(organizationId, connectionId)}/ldap-link/${action}`, body, signal)
   },
 }
 
@@ -1571,7 +2174,66 @@ export const organizationDirectoryConnectionApi = {
   },
 }
 
-type FeishuDirectoryIndex = components['schemas']['FeishuDirectoryIndex']
+export type LdapSyncIndex = components['schemas']['LdapSyncIndex']
+export type LdapSyncTemplate = components['schemas']['LdapSyncTemplate']
+export type LdapSyncConfig = components['schemas']['LdapSyncConfig']
+export type LdapSyncSource = components['schemas']['LdapSyncSource']
+export type LdapSyncRun = components['schemas']['LdapSyncRun']
+export type LdapSyncChange = components['schemas']['LdapSyncChange']
+export type LdapSyncBatch = components['schemas']['LdapSyncBatch']
+export type LdapSyncEmployee = components['schemas']['LdapSyncEmployee']
+export type LdapSyncCandidate = components['schemas']['LdapSyncCandidate']
+
+type LdapSourceAction =
+  | { action: 'configure'; body: LdapSyncConfig }
+  | { action: 'secret'; body: { password: string } }
+  | { action: 'check'; body: { loginName: string } }
+  | { action: 'activate' | 'suspend'; body?: never }
+  | { action: 'schedule'; body: { intervalMinutes: number; autoSuspend: boolean } }
+  | { action: 'approve-scope'; body: { runId: string } }
+
+function ldapDirectoryPath(organizationId: string, connectionId?: string) {
+  const base = `/api/v1/organizations/${encodeURIComponent(organizationId)}/ldap-directory`
+  return connectionId ? `${base}/${encodeURIComponent(connectionId)}` : base
+}
+
+export const organizationLdapDirectoryApi = {
+  list(org: string, signal?: AbortSignal) {
+    return fetchJson<LdapSyncIndex>(ldapDirectoryPath(org), { signal, cache: 'no-store' })
+  },
+  create(org: string, config: LdapSyncConfig) {
+    return postConnection<LdapSyncSource>(ldapDirectoryPath(org), config)
+  },
+  update(org: string, id: string, version: number, change: LdapSourceAction) {
+    return postConnection<LdapSyncSource>(`${ldapDirectoryPath(org, id)}/${change.action}?version=${version}`, change.body)
+  },
+  runs(org: string, id: string, signal?: AbortSignal) {
+    return fetchJson<LdapSyncRun[]>(`${ldapDirectoryPath(org, id)}/runs`, { signal, cache: 'no-store' })
+  },
+  preview(org: string, id: string) {
+    return postConnection<LdapSyncRun>(`${ldapDirectoryPath(org, id)}/preview`)
+  },
+  apply(org: string, id: string, runId: string, selected: string[]) {
+    return postConnection<LdapSyncRun>(`${ldapDirectoryPath(org, id)}/runs/${encodeURIComponent(runId)}/apply`, { selected })
+  },
+  employees(org: string, id: string, signal?: AbortSignal) {
+    return fetchJson<LdapSyncEmployee[]>(`${ldapDirectoryPath(org, id)}/employees`, { signal, cache: 'no-store' })
+  },
+  unlink(org: string, id: string, version: number, membershipId: string, referenceVersion: string) {
+    return postConnection<LdapSyncEmployee[]>(`${ldapDirectoryPath(org, id)}/unlink?version=${version}`, { membershipId, referenceVersion })
+  },
+  candidates(org: string, id: string, signal?: AbortSignal) {
+    return fetchJson<LdapSyncCandidate[]>(`${ldapDirectoryPath(org, id)}/candidates`, { signal, cache: 'no-store' })
+  },
+  checkBatch(org: string, id: string, membershipIds: string[]) {
+    return postConnection<LdapSyncBatch>(`${ldapDirectoryPath(org, id)}/batch`, { membershipIds })
+  },
+  confirmBatch(org: string, id: string, batchId: string) {
+    return postConnection<LdapSyncBatch>(`${ldapDirectoryPath(org, id)}/batch/${encodeURIComponent(batchId)}/confirm`)
+  },
+}
+
+export type FeishuDirectoryIndex = components['schemas']['FeishuDirectoryIndex']
 export type FeishuDirectorySource = components['schemas']['FeishuDirectorySource']
 export type FeishuDirectoryRun = components['schemas']['FeishuDirectoryRun']
 type FeishuDirectorySourceRequest = components['schemas']['FeishuDirectorySourceRequest']
@@ -1590,6 +2252,13 @@ export const organizationDirectoryReconciliationApi = {
       groupId,
     } satisfies FeishuDirectorySourceRequest)
   },
+  createProfile(organizationId: string, key: string) {
+    return postConnection<FeishuDirectorySource>(`${directoryReconciliationPath(organizationId)}/profiles/${encodeURIComponent(key)}`)
+  },
+  schedule(organizationId: string, connectionId: string, minutes?: number) {
+    return postConnection<FeishuDirectorySource>(`${directoryReconciliationPath(organizationId, connectionId)}/schedule`,
+      { minutes } satisfies components['schemas']['DirectoryScheduleRequest'])
+  },
   changeSource(organizationId: string, connectionId: string, action: 'test' | 'activate' | 'suspend') {
     return postConnection<FeishuDirectorySource>(`${directoryReconciliationPath(organizationId, connectionId)}/${action}`)
   },
@@ -1599,9 +2268,10 @@ export const organizationDirectoryReconciliationApi = {
   preview(organizationId: string, connectionId: string) {
     return postConnection<FeishuDirectoryRun>(`${directoryReconciliationPath(organizationId, connectionId)}/preview`)
   },
-  apply(organizationId: string, connectionId: string, runId: string) {
+  apply(organizationId: string, connectionId: string, runId: string, review?: components['schemas']['DirectoryRemovalReview']) {
     return postConnection<FeishuDirectoryRun>(
       `${directoryReconciliationPath(organizationId, connectionId)}/runs/${encodeURIComponent(runId)}/apply`,
+      review,
     )
   },
 }

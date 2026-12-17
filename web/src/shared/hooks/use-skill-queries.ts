@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { SkillSummary, SkillDetail, SkillVersion, SkillVersionDetail, SkillVersionCompare, SkillFile, SearchParams, PagedResponse, PublishResult } from '@/api/types'
 import { fetchJson, fetchText, getCsrfHeaders, skillLifecycleApi, WEB_API_PREFIX } from '@/api/client'
 import { clearDeletedSkillQueries } from '@/features/skill/skill-delete-flow'
+import { announcePublication } from '@/shared/lib/catalog-updates'
 import { getSkillDetailQueryKey } from './query-keys'
 import { buildSkillSearchUrl } from './skill-query-helpers'
 
@@ -55,7 +56,7 @@ async function getSkillDocumentation(namespace: string, slug: string, version: s
   return fetchText(`${WEB_API_PREFIX}/skills/${cleanNamespace}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(version)}/file?path=${encodeURIComponent(path)}${selection}`)
 }
 
-async function publishSkill(params: { namespace: string; file: File; visibility: string; confirmWarnings?: boolean; avatarAction?: 'KEEP' | 'REPLACE' | 'REMOVE'; avatarUploadId?: string; expectedSlug?: string; displayName?: string; shortDescription?: string; overview?: string; resetPresentation?: boolean; changelog?: string }): Promise<PublishResult> {
+async function publishSkill(params: { namespace: string; file: File; visibility: string; confirmWarnings?: boolean; avatarAction?: 'KEEP' | 'REPLACE' | 'REMOVE'; avatarUploadId?: string; expectedSlug?: string; displayName?: string; shortDescription?: string; overview?: string; resetPresentation?: boolean; changelog?: string; skillId?: number }): Promise<PublishResult> {
   const cleanNamespace = params.namespace.startsWith('@') ? params.namespace.slice(1) : params.namespace
   const formData = new FormData()
   formData.append('file', params.file)
@@ -69,6 +70,7 @@ async function publishSkill(params: { namespace: string; file: File; visibility:
   if (params.overview !== undefined) formData.append('overview', params.overview)
   if (params.resetPresentation) formData.append('resetPresentation', 'true')
   if (params.changelog !== undefined) formData.append('changelog', params.changelog)
+  if (params.skillId !== undefined) formData.append('skillId', String(params.skillId))
 
   return fetchJson<PublishResult>(`${WEB_API_PREFIX}/skills/${cleanNamespace}/publish`, {
     method: 'POST',
@@ -94,6 +96,10 @@ export function useSearchSkills(params: SearchParams, enabled = true) {
     queryKey: ['skills', 'search', params],
     queryFn: () => searchSkills(params),
     enabled: enabled && params.starredOnly !== true,
+    ...(params.sort === 'newest' && {
+      staleTime: 0,
+      refetchOnWindowFocus: true,
+    }),
     // Keep prior results while typing/debouncing so the grid is not swapped for
     // skeletons (unmount churn that races header portals under React 19).
     placeholderData: (previousData, previousQuery) => {
@@ -103,11 +109,12 @@ export function useSearchSkills(params: SearchParams, enabled = true) {
   })
 }
 
-export function useSkillDetail(namespace: string, slug: string, enabled = true, skillId?: number) {
+export function useSkillDetail(namespace: string, slug: string, enabled = true, skillId?: number, handleAccessErrorsLocally = false) {
   return useQuery({
     queryKey: getSkillDetailQueryKey(namespace, slug, skillId),
     queryFn: () => getSkillDetail(namespace, slug, skillId),
     enabled: enabled && !!namespace && !!slug,
+    meta: { handleAccessErrorsLocally },
     refetchOnMount: 'always',
     refetchInterval: query => query.state.status !== 'error'
       && (query.state.data?.headlineVersion?.status === 'SCANNING'
@@ -186,6 +193,7 @@ export function usePublishSkill() {
       skipGlobalErrorHandler: true,
     },
     onSuccess: async (result, variables) => {
+      if (result.status === 'PUBLISHED') announcePublication()
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['skills'], refetchType: variables.avatarAction === 'REMOVE' ? 'all' : 'active' }),
         queryClient.invalidateQueries({ queryKey: ['skill-avatar', result.namespace, result.slug] }),
@@ -315,6 +323,7 @@ export function useConfirmPublish() {
     mutationFn: ({ namespace, slug, version }: { namespace: string; slug: string; version: string }) =>
       skillLifecycleApi.confirmPublish(namespace, slug, version),
     onSuccess: (_data, variables) => {
+      announcePublication()
       queryClient.invalidateQueries({ queryKey: ['skills', 'my'] })
       queryClient.invalidateQueries({ queryKey: ['skills', variables.namespace, variables.slug] })
       queryClient.invalidateQueries({ queryKey: ['skills', variables.namespace, variables.slug, 'versions'] })

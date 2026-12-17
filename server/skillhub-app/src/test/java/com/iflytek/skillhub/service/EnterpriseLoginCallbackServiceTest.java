@@ -29,7 +29,13 @@ import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssoci
 import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationFailure;
 import com.iflytek.skillhub.auth.federation.association.EnterpriseIdentityAssociationService;
 import com.iflytek.skillhub.auth.federation.config.EnterpriseIdentityRolloutProperties;
+import com.iflytek.skillhub.auth.federation.core.Assurance;
+import com.iflytek.skillhub.auth.federation.core.IdentityAssertion;
+import com.iflytek.skillhub.auth.federation.core.IdentityCoreActivation;
+import com.iflytek.skillhub.auth.federation.core.IdentityCoreMode;
 import com.iflytek.skillhub.auth.federation.core.IdentityCorrelationStage;
+import com.iflytek.skillhub.auth.federation.core.SubjectRef;
+import com.iflytek.skillhub.auth.federation.core.SubjectType;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.auth.repository.UserRoleBindingRepository;
 import com.iflytek.skillhub.auth.session.IdentitySessionOriginService;
@@ -50,6 +56,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,6 +65,7 @@ import org.mockito.ArgumentMatchers;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.transaction.PlatformTransactionManager;
 
 class EnterpriseLoginCallbackServiceTest {
     private static final Ticket TICKET = new Ticket("attempt-1", "confirmation-binding-1");
@@ -80,6 +88,8 @@ class EnterpriseLoginCallbackServiceTest {
     private final IdentitySessionOriginService origins = mock(IdentitySessionOriginService.class);
     private final OrganizationOidcSelfLinkService selfLinks = mock(OrganizationOidcSelfLinkService.class);
     private final EnterpriseIdentityRolloutProperties rollout = new EnterpriseIdentityRolloutProperties();
+    private final DingTalkLoginAudit dingtalkAudit = mock(DingTalkLoginAudit.class);
+    private final IdentityCoreActivation activation = mock(IdentityCoreActivation.class);
     private final LoginConnection connection = mock(LoginConnection.class);
     private final LoginConnectionRevision revision = mock(LoginConnectionRevision.class);
     private final Organization organization = mock(Organization.class);
@@ -95,13 +105,14 @@ class EnterpriseLoginCallbackServiceTest {
         transaction = new EnterpriseLoginStartService.EnterpriseLoginTransaction(
                 "state-1234567890123456789012345678901234567890123", "handle-1", "connection-1",
                 "org-1", "revision-1", "nonce-1", "verifier-1", "binding-1234567890123456789012345678901234567890123",
-                "https://skillhub.example.test/api/v1/auth/enterprise/handle-1/callback", "/dashboard", null);
+                "https://skillhub.example.test/api/v1/auth/enterprise/handle-1/callback", "/dashboard", null, null);
         when(transactions.consume(anyString(), anyString())).thenReturn(transaction);
         when(connections.findByPublicHandle("handle-1")).thenReturn(Optional.of(connection));
         when(connections.findByOrganizationIdAndIdForRead("org-1", "connection-1")).thenReturn(Optional.of(connection));
         when(connection.getPublicHandle()).thenReturn("handle-1");
         when(connection.getId()).thenReturn("connection-1");
         when(connection.getOrganizationId()).thenReturn("org-1");
+        when(connection.getAdapterKey()).thenReturn(LoginConnection.OIDC_ADAPTER_KEY);
         when(connection.getStatus()).thenReturn(LoginConnectionStatus.ACTIVE);
         when(connection.getActiveRevisionId()).thenReturn("revision-1");
         when(revisions.findById("revision-1")).thenReturn(Optional.of(revision));
@@ -135,8 +146,12 @@ class EnterpriseLoginCallbackServiceTest {
         UserAccount account = new UserAccount("user-1", "User", "user@example.com", null);
         when(accounts.findById("user-1")).thenReturn(Optional.of(account));
         when(confirmations.save(any())).thenReturn(TICKET);
+        when(activation.modeFor(any())).thenReturn(IdentityCoreMode.ACTIVE);
         service = new EnterpriseLoginCallbackService(transactions, confirmations, connections, revisions, organizations,
-                memberships, rollout, secrets, oidc, associationProvider, accounts, roles, sessions, origins, selfLinks);
+                memberships, rollout, secrets, oidc, associationProvider, accounts, roles, sessions, origins, selfLinks,
+                mock(FeishuSelfLinkService.class), mock(WorkplaceLoginService.class),
+                mock(DingTalkSelfLinkService.class), dingtalkAudit, activation,
+                mock(PlatformTransactionManager.class));
     }
 
     @Test
@@ -180,7 +195,39 @@ class EnterpriseLoginCallbackServiceTest {
         lockOrder.verify(connections).findByOrganizationIdAndIdForRead("org-1", "connection-1");
         verify(sessions).establishSession(any(PlatformPrincipal.class), any(HttpServletRequest.class), ArgumentMatchers.eq(true));
         verify(origins).record(anyString(), ArgumentMatchers.eq("user-1"), ArgumentMatchers.eq(organization),
-                ArgumentMatchers.eq(membership), ArgumentMatchers.eq("connection-1"), any(EnterpriseIdentityAssociation.class));
+                ArgumentMatchers.eq(membership), ArgumentMatchers.eq("connection-1"),
+                ArgumentMatchers.eq("revision-1"), any(EnterpriseIdentityAssociation.class));
+    }
+
+    @Test
+    void feishuConfirmationPassesAdapterGateAndRecordsFeishuOrigin() {
+        stubConsumedPendingLogin();
+        when(connection.getAdapterKey()).thenReturn(LoginConnection.FEISHU_ADAPTER_KEY);
+        when(connection.isFeishu()).thenReturn(true);
+
+        assertThat(service.confirm(TICKET.attempt(), TICKET.binding(), new MockHttpServletRequest()))
+                .isEqualTo("/dashboard");
+
+        verify(origins).recordFeishu(anyString(), ArgumentMatchers.eq("user-1"), ArgumentMatchers.eq(organization),
+                ArgumentMatchers.eq(membership), ArgumentMatchers.eq("connection-1"),
+                ArgumentMatchers.eq("revision-1"), any(EnterpriseIdentityAssociation.class));
+        verify(origins, never()).record(anyString(), anyString(), any(), any(), anyString(), anyString(), any());
+    }
+
+    @Test
+    void failedSessionEstablishmentDoesNotRecordALogin() {
+        stubConsumedPendingLogin();
+        var request = new MockHttpServletRequest();
+        request.getSession();
+        doThrow(new IllegalStateException("session establishment failed"))
+                .when(sessions).establishSession(any(PlatformPrincipal.class), ArgumentMatchers.eq(request),
+                        ArgumentMatchers.eq(true));
+
+        assertThatThrownBy(() -> service.confirm(TICKET.attempt(), TICKET.binding(), request))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(request.getSession(false)).isNull();
+        verifyNoInteractions(origins);
     }
 
     @Test
@@ -369,7 +416,7 @@ class EnterpriseLoginCallbackServiceTest {
         var linkTransaction = new EnterpriseLoginStartService.EnterpriseLoginTransaction(transaction.state(),
                 transaction.publicHandle(), transaction.connectionId(), transaction.organizationId(),
                 transaction.revisionId(), transaction.nonce(), transaction.codeVerifier(), transaction.browserBinding(),
-                transaction.redirectUri(), transaction.returnTo(), proof);
+                transaction.redirectUri(), transaction.returnTo(), proof, null);
         when(transactions.consume(transaction.state(), transaction.browserBinding())).thenReturn(linkTransaction);
         doThrow(OrganizationOidcSelfLinkService.unavailable()).when(selfLinks).requireProof(eq("org-1"), same(proof), any());
 
@@ -430,6 +477,57 @@ class EnterpriseLoginCallbackServiceTest {
         PendingLogin pending = pendingLogin();
         when(confirmations.read(TICKET.attempt(), TICKET.binding())).thenReturn(pending);
         when(confirmations.consume(TICKET.attempt(), TICKET.binding())).thenReturn(pending);
+    }
+
+    private IdentityAssertion dingTalkAssertion() {
+        return new IdentityAssertion(Optional.of("org-1"), "connection-1",
+                URI.create("https://api.dingtalk.com/apps/dingaaaaaaaa"),
+                new SubjectRef(SubjectType.DINGTALK, "union-12345678"),
+                Optional.empty(), Optional.of("Alice"), Optional.of("Alice"), Optional.of("https://avatar"),
+                Set.of(new Assurance("dingtalk.user_access_token")), Instant.now(), Map.of());
+    }
+
+    @Test
+    void dingTalkSelfLinkSuccessAndRejectionAreAudited() {
+        var proof = new ActorProof("user-1", "membership-1", 4L, "session-proof", Instant.now());
+        var pending = new PendingLogin("handle-1", "revision-1", "/dashboard", dingTalkAssertion(), "Alice", proof);
+        when(connection.getAdapterKey()).thenReturn(LoginConnection.DINGTALK_ADAPTER_KEY);
+        when(connection.isDingtalk()).thenReturn(true);
+        when(confirmations.read(TICKET.attempt(), TICKET.binding())).thenReturn(pending);
+        when(confirmations.consume(TICKET.attempt(), TICKET.binding())).thenReturn(pending);
+        when(connections.lockByOrganizationIdAndId("org-1", "connection-1")).thenReturn(Optional.of(connection));
+        doAnswer(invocation -> {
+            invocation.getArgument(5, Runnable.class).run();
+            return null;
+        }).when(associations).linkVerifiedActor(any(), eq("user-1"), eq("membership-1"),
+                eq(4L), eq(proof.expiresAt()), any());
+
+        assertThat(service.confirm(TICKET.attempt(), TICKET.binding(), new MockHttpServletRequest()))
+                .isEqualTo("/dashboard/organizations?dingtalkLink=linked");
+        verify(dingtalkAudit).linkSucceeded("user-1", "org-1", "connection-1", "revision-1", "union-12345678");
+
+        doThrow(new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.MEMBERSHIP_UNAVAILABLE))
+                .when(associations).linkVerifiedActor(any(), eq("user-1"), eq("membership-1"),
+                        eq(4L), eq(proof.expiresAt()), any());
+        assertThatThrownBy(() -> service.confirm(TICKET.attempt(), TICKET.binding(), new MockHttpServletRequest()))
+                .isInstanceOf(DomainBadRequestException.class);
+        verify(dingtalkAudit).linkRejected("user-1", "org-1", "connection-1", "revision-1",
+                "MEMBERSHIP_UNAVAILABLE");
+    }
+
+    @Test
+    void dingTalkLoginRejectionIsAudited() {
+        var pending = new PendingLogin("handle-1", "revision-1", "/dashboard", dingTalkAssertion(), "Alice", null);
+        when(connection.getAdapterKey()).thenReturn(LoginConnection.DINGTALK_ADAPTER_KEY);
+        when(connection.isDingtalk()).thenReturn(true);
+        when(confirmations.read(TICKET.attempt(), TICKET.binding())).thenReturn(pending);
+        when(confirmations.consume(TICKET.attempt(), TICKET.binding())).thenReturn(pending);
+        doThrow(new EnterpriseIdentityAssociationException(EnterpriseIdentityAssociationFailure.NO_SAFE_MATCH))
+                .when(associations).associateWithAuthorityCheck(any(), any(), any());
+
+        assertThatThrownBy(() -> service.confirm(TICKET.attempt(), TICKET.binding(), new MockHttpServletRequest()))
+                .isInstanceOf(DomainBadRequestException.class);
+        verify(dingtalkAudit).loginRejected((String) null, "org-1", "connection-1", "revision-1", "NO_SAFE_MATCH");
     }
 
     private void stubUserInfoWithAccountName() {

@@ -177,6 +177,7 @@ class ApiTokenCapabilityCatalogTest {
         keys.addAll(SCOPED_ADDITIONS.keySet());
         keys.add("GET /api/cli/v1/github-repositories/*/install-plan");
         keys.add("GET /api/web/github-repositories/*/install-plan");
+        keys.add("POST /api/v1/skills/discover");
         return keys;
     }
 

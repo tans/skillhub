@@ -2,6 +2,12 @@
 
 这份文件是 `tans/skillhub` 相对官方 `iflytek/skillhub` 的**权威且唯一二次开发清单**。`AGENTS.md` 要求每项 SkillHub 工作先读本清单。不要在其他文档另建平行清单；其他文档应链接到这里。2026-12-07 的[同步 PR #5](https://github.com/tans/skillhub/pull/5) 已将官方 [`faee21d`](https://github.com/iflytek/skillhub/commit/faee21dc5cd91eafddf2865305362b4dcb6125c6) 合入下游 [`d5a78cbf`](https://github.com/tans/skillhub/commit/d5a78cbfba2a45ccc93d542261a73ad36f73d2b1)。清单中的实现状态以源码为准，发布和生产验收以 `deploy/minapp/production.json` 及生产目录 `deployment.json` 为准。
 
+## 2026-12-17 同步核对
+
+本次比对从 `faee21d` 到 [官方 ae7f97c22](https://github.com/iflytek/skillhub/commit/ae7f97c22)。以下各项继续保留。候选源码中 Eval 控制器、HMAC 回调、扫描门禁、两项重复迁移和评估标签均在，官方新增企业身份功能仍需保留 Jai 管理入口和本地密码权限检查。普通市场搜索保留空间选择及管理员查询未索引技能的逻辑，官方任务搜索单独使用原有可见性检查。已核对游客发布路由、global / PUBLIC 提示与内置技能永久删除审计查询。中英文指南继续用 skicli，内置指南和模板逐字相同。Minapp 沿用原有持久卷与镜像覆盖方式，Web 镜像同步当前 Nginx 脱敏规则和运行时配置脚本。以上为源码和构建核对，未覆盖真实账号操作或外部自动化投递。
+
+官方 `3a6e07582` 重排了已在本站执行的 V140–V142。仅针对旧校验和 `549298328 / 216629334 / -416161022` 的库，在备份和隔离恢复验证后停写，单事务补执行新 V140 除已有索引外的语句及完整新 V142，核实旧 V141 与旧 V142 拼接逐字等于新 V141，再同步这三行 Flyway 脚本名、描述和校验和。原始历史随备份保存。其他环境先核对历史，禁止直接跳过校验。仓库保留官方 SQL 原文。
+
 ## 官方尚无同等实现，独立维护
 
 | 功能 | 当前实现和需要保留的行为 | 同步时怎么核对 |
