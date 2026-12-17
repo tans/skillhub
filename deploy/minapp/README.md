@@ -4,6 +4,17 @@
 
 Web 自动迭代发布、源码版本记录和单一生产镜像标签流程见 [管理后台发布与使用](ADMIN.md)。当前运行版本记录在 `production.json`，生产目录中的 `deployment.json` 是线上副本。
 
+## 2026-12-17 生产配置补充
+
+下方初始部署基线和三文件发布示例早于本站定制镜像与 Jai 登录。当前重新创建后端时，须在生产目录使用全部覆盖文件，避免回退镜像或遗漏登录配置。先校验配置，不输出渲染后的环境值。
+
+```bash
+cd /data/skillhub
+docker compose -p skillhub --env-file .env.release -f compose.release.yml -f compose.host.yml -f compose.server.yml -f compose.web.yml config --quiet
+```
+
+后端覆盖文件从私有 `.jai.env` 加载 Spring OIDC 客户端。备份私有配置时包含此文件、两个镜像覆盖文件和旧手册列出的配置。登录、合并与升级核对见 [Jai 定制清单](../../jai-custom.md)。当前镜像以 [production.json](production.json) 为准。
+
 ## 已运行环境
 
 | 项目 | 当前值 |
