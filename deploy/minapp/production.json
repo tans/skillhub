@@ -9,6 +9,6 @@
     "image_id": "sha256:5936e90ce7147cfd6fa834e24f37963c6cd0a30806b5aee03e0fd234892e479c",
     "verified_at": "2026-12-21T02:30:03+00:00"
   },
-  "server_image": "skillhub-minapp-server:1fa0bd74",
+  "server_image": "skillhub-minapp-server:bacc373e",
   "database_and_storage": "existing persistent production volumes"
 }
