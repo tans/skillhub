@@ -6428,6 +6428,7 @@
     "reviewTitle": "提交后会发生什么",
     "reviewDescription": "游客助手将版本提交到 @global / PUBLIC。平台先执行安全扫描，再进入人工审核。SCANNING 或 PENDING_REVIEW 表示尚未发布；审核通过后才会出现在公开市场。请勿重复提交同一版本。",
     "browseSkills": "浏览技能",
+    "manageToken": "创建或复制我的 Token",
     "fullGuide": "查看完整发布手册"
   },
   "organizationWorkplace": {

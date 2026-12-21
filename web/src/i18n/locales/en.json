@@ -6435,6 +6435,7 @@
     "reviewTitle": "After submission",
     "reviewDescription": "The guest helper submits to @global / PUBLIC. SkillHub runs security scanning and then human review. SCANNING or PENDING_REVIEW is not publication. The Skill appears in the public marketplace after approval. Do not resubmit the same version while it is being processed.",
     "browseSkills": "Browse Skills",
+    "manageToken": "Create or copy my Token",
     "fullGuide": "Read the full publishing guide"
   },
   "organizationWorkplace": {

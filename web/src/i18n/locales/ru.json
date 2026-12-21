@@ -6449,6 +6449,7 @@
     "reviewTitle": "После отправки",
     "reviewDescription": "Гостевой помощник отправляет Skill в @global / PUBLIC. Сначала SkillHub проводит проверку безопасности, затем модерацию. SCANNING или PENDING_REVIEW еще не означает публикацию. Skill появится в публичном каталоге после одобрения. Не отправляйте повторно ту же версию во время проверки.",
     "browseSkills": "Смотреть Skills",
+    "manageToken": "Создать или скопировать мой Token",
     "fullGuide": "Полное руководство по публикации"
   },
   "organizationWorkplace": {

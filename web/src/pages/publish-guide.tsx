@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { ArrowRight, Terminal } from 'lucide-react'
+import { ArrowRight, KeyRound, Terminal } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 import { CopyButton } from '@/shared/components/copy-button'
 import { APP_FRAME_CLASS_NAME } from '@/shared/lib/layout-frame'
@@ -27,6 +27,10 @@ export function PublishGuidePage() {
             <pre className="overflow-x-auto rounded-lg bg-secondary p-4 text-sm text-foreground"><code>{'npm install -g skicli'}</code></pre>
             <pre className="mt-3 overflow-x-auto rounded-lg bg-secondary p-4 text-sm text-foreground"><code>{'skicli login --registry https://skillhub.minapp.xin\nskicli publish ./my-skill --namespace <your-space> --visibility public --registry https://skillhub.minapp.xin'}</code></pre>
             <p className="mt-3 text-xs leading-5 text-muted-foreground">{t('publishGuide.cliNote')}</p>
+            <Link to="/dashboard/tokens" className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline">
+              <KeyRound className="h-4 w-4" aria-hidden="true" />
+              {t('publishGuide.manageToken')}
+            </Link>
           </article>
 
           <article className="rounded-xl border border-border bg-card p-5 shadow-sm">

@@ -6428,6 +6428,7 @@
     "reviewTitle": "제출 후 절차",
     "reviewDescription": "게스트 도구는 @global / PUBLIC으로 제출합니다. SkillHub가 보안 검사를 진행한 뒤 사람이 검토합니다. SCANNING 또는 PENDING_REVIEW는 아직 게시된 상태가 아닙니다. 승인된 후 공개 마켓에 표시됩니다. 처리 중인 같은 버전을 다시 제출하지 마세요.",
     "browseSkills": "Skill 둘러보기",
+    "manageToken": "내 Token 만들기 또는 복사",
     "fullGuide": "전체 게시 안내 보기"
   },
   "organizationWorkplace": {
