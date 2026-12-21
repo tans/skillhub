@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.config.SkillEvalHookProperties;
 import com.iflytek.skillhub.domain.audit.AuditDetail;
@@ -14,6 +15,11 @@ import com.iflytek.skillhub.domain.skill.Skill;
 import com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy;
 import com.iflytek.skillhub.domain.skill.SkillRepository;
 import com.iflytek.skillhub.domain.skill.SkillVersionRepository;
+import com.iflytek.skillhub.domain.skill.SkillFileRepository;
+import com.iflytek.skillhub.domain.skill.service.SkillQueryService;
+import com.iflytek.skillhub.storage.ObjectStorageService;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import com.iflytek.skillhub.dto.SkillEvalDtos.*;
 import com.iflytek.skillhub.repository.SkillEvalRepository;
 import java.util.HashSet;
@@ -34,16 +40,25 @@ public class SkillEvalAppService {
     private final SkillEvalRepository evals;
     private final AuditLogService audit;
     private final SkillEvalHookProperties hookProperties;
+    private final SkillQueryService skillQuery;
+    private final SkillFileRepository files;
+    private final ObjectStorageService storage;
+    private final ObjectMapper mapper;
 
     public SkillEvalAppService(SkillRepository skills, SkillVersionRepository versions,
             SkillOwnerAccessPolicy ownerAccess, SkillEvalRepository evals, AuditLogService audit,
-            SkillEvalHookProperties hookProperties) {
+            SkillEvalHookProperties hookProperties, SkillQueryService skillQuery, SkillFileRepository files,
+            ObjectStorageService storage, ObjectMapper mapper) {
         this.skills = skills;
         this.versions = versions;
         this.ownerAccess = ownerAccess;
         this.evals = evals;
         this.audit = audit;
         this.hookProperties = hookProperties;
+        this.skillQuery = skillQuery;
+        this.files = files;
+        this.storage = storage;
+        this.mapper = mapper;
     }
 
     @EventListener
@@ -69,15 +84,13 @@ public class SkillEvalAppService {
 
     public void updateRun(long skillId, long versionId, UUID eventId, RunUpdate update) {
         Set<String> statuses = Set.of("PENDING", "RUNNING", "PASSED", "FAILED", "ERROR", "SKIPPED");
-        if (update == null || !statuses.contains(update.status())) throw invalid();
+        if (update == null || update.status() == null || !statuses.contains(update.status())) throw invalid();
         String reportJson = "{}";
         if (update.report() != null) {
             if (!update.report().isObject() || update.report().toString().length() > 200_000) throw invalid();
             reportJson = update.report().toString();
         }
-        var current = evals.findRun(eventId);
-        if (current == null) throw new DomainNotFoundException("error.skill.eval.run.notFound");
-        if (current.skillId() != skillId || current.versionId() != versionId) throw invalid();
+        requireRun(skillId, versionId, eventId);
         Instant finishedAt = update.finishedAt();
         if (finishedAt == null && Set.of("PASSED", "FAILED", "ERROR", "SKIPPED").contains(update.status())) {
             finishedAt = Instant.now();
@@ -87,8 +100,56 @@ public class SkillEvalAppService {
 
     @Transactional(readOnly = true)
     public Overview get(long skillId, long versionId, PlatformPrincipal actor, Map<Long, NamespaceRole> memberships) {
-        authorize(skillId, versionId, actor, memberships, false);
-        return overview(versionId);
+        if (actor != null) {
+            try {
+                authorize(skillId, versionId, actor, memberships, false);
+                return overview(versionId);
+            } catch (DomainForbiddenException ignored) {
+                // A viewer may still read the published assessment.
+            }
+        }
+        skillQuery.assertPublishedVersionReadable(skillId, versionId, actor == null ? null : actor.userId(), memberships);
+        return new Overview(null, List.of(), evals.runs(versionId).stream().map(this::viewerRun).toList());
+    }
+
+    private Run viewerRun(Run run) {
+        var report = mapper.createObjectNode();
+        var staticReview = run.report().get("staticReview");
+        if (staticReview != null) report.set("staticReview", staticReview);
+        var review = run.report().path("agentStaticReview");
+        var publicReview = mapper.createObjectNode();
+        for (String field : List.of("summary", "strengths", "improvements")) {
+            var value = review.path(field);
+            if (value.isTextual()) publicReview.put(field, value.textValue());
+        }
+        if (!publicReview.isEmpty()) report.set("agentStaticReview", publicReview);
+        return new Run(run.eventId(), run.skillId(), run.versionId(), run.skillVersion(),
+                "PUBLISHED", run.manifestSha256(), run.status(), null, null, null, null, null, null, null,
+                null, null, null, report, run.hookStatus(), null, null, null, run.finishedAt(), run.createdAt(), run.updatedAt());
+    }
+
+    public byte[] readRunInput(long skillId, long versionId, UUID eventId) {
+        Run run = requireRun(skillId, versionId, eventId);
+        if (!Set.of("PENDING", "DELIVERED", "RETRYING").contains(run.hookStatus())) {
+            throw new DomainForbiddenException("error.forbidden");
+        }
+        // Multica tool output can be visible in the workspace issue.
+        skillQuery.assertPublishedVersionReadable(skillId, versionId, null, Map.of());
+        var file = files.findByVersionIdAndFilePath(versionId, "SKILL.md")
+                .orElseThrow(() -> new DomainNotFoundException("error.skill.eval.run.notFound"));
+        try (var input = storage.getObject(file.getStorageKey())) {
+            return input.readNBytes(64 * 1024);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    private Run requireRun(long skillId, long versionId, UUID eventId) {
+        Run run = evals.findRun(eventId);
+        if (run == null || run.skillId() != skillId || run.versionId() != versionId) {
+            throw new DomainNotFoundException("error.skill.eval.run.notFound");
+        }
+        return run;
     }
 
     @Transactional

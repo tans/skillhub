@@ -11,6 +11,7 @@ import com.iflytek.skillhub.domain.review.ReviewTaskRepository;
 import com.iflytek.skillhub.domain.review.ReviewTaskStatus;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
+import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.domain.skill.*;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
@@ -838,6 +839,20 @@ public class SkillQueryService {
                         encodePathSegment(resolved.getVersion()),
                         skill.getId())
         );
+    }
+
+    /** Applies the published read policy to version-scoped resources such as evaluations. */
+    public void assertPublishedVersionReadable(long skillId, long versionId, String userId,
+                                               Map<Long, NamespaceRole> memberships) {
+        Skill skill = skillRepository.findById(skillId)
+                .orElseThrow(() -> new DomainNotFoundException("error.skill.notFound", skillId));
+        Namespace namespace = namespaceRepository.findById(skill.getNamespaceId())
+                .orElseThrow(() -> new DomainNotFoundException("error.namespace.id.notFound", skill.getNamespaceId()));
+        assertPublishedAccessible(namespace, skill, userId, memberships);
+        skillVersionRepository.findById(versionId)
+                .filter(candidate -> candidate.getSkillId().equals(skillId)
+                        && candidate.getStatus() == SkillVersionStatus.PUBLISHED)
+                .orElseThrow(() -> new DomainNotFoundException("error.skill.version.notFound", versionId));
     }
 
     /** Resolves the exact version selected by an authenticated authoring flow. */

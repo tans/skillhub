@@ -85,10 +85,12 @@ public class SkillEvalHookDispatcher {
         body.put("manifestSha256", run.manifestSha256());
         body.put("submittedBy", run.submittedBy());
         body.put("staticReview", run.staticReview());
-        body.put("resultEndpoint", properties.getResultEndpoint()
+        String resultEndpoint = properties.getResultEndpoint()
                 .replace("{skillId}", run.skillId().toString())
                 .replace("{versionId}", run.versionId().toString())
-                .replace("{eventId}", run.eventId().toString()));
+                .replace("{eventId}", run.eventId().toString());
+        body.put("resultEndpoint", resultEndpoint);
+        body.put("inputEndpoint", resultEndpoint + "/input");
         body.put("occurredAt", run.createdAt());
         return body;
     }

@@ -6357,6 +6357,12 @@
     }
   },
   "skillEval": {
+    "reviewCompleted": "Review complete",
+    "agentReview": "Agent static review",
+    "staticAgentNotice": "The agent reviews this version’s SKILL.md after scanning.",
+    "strengths": "Strengths",
+    "improvements": "Suggested improvements",
+    "ruleChecks": "Documentation checks",
     "title": "Eval",
     "maintainersOnly": "The evaluation workspace is available to skill maintainers and administrators.",
     "notice": "Private, maintainer-submitted results. Not a platform certification.",

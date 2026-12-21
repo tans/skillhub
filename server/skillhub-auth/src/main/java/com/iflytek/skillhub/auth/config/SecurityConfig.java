@@ -23,6 +23,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -141,10 +142,16 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         var csrfHandler = new CsrfTokenRequestAttributeHandler();
         csrfHandler.setCsrfRequestAttributeName(null);
+        var evalCallback = PathPatternRequestMatcher.pathPattern(
+                HttpMethod.PUT, "/api/v1/skill-evals/*/*/runs/*");
         RequestMatcher csrfIgnoreMatcher = request -> {
             String path = RouteSecurityPolicyRegistry.requestPath(request);
             String authorization = request.getHeader("Authorization");
-            return routeSecurityPolicyRegistry.shouldIgnoreCsrf(request.getMethod(), path, authorization, hasSessionCookie(request));
+            boolean session = hasSessionCookie(request);
+            if (!session && request.getHeader("X-SkillHub-Signature") != null && evalCallback.matches(request)) {
+                return true; // SkillEvalController validates the signed request body.
+            }
+            return routeSecurityPolicyRegistry.shouldIgnoreCsrf(request.getMethod(), path, authorization, session);
         };
 
         http

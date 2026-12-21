@@ -6350,6 +6350,12 @@
     }
   },
   "skillEval": {
+    "reviewCompleted": "评阅完成",
+    "agentReview": "Agent 静态评测",
+    "staticAgentNotice": "Agent 在扫描通过后审阅该版本的 SKILL.md。",
+    "strengths": "写得好的地方",
+    "improvements": "可以改进的地方",
+    "ruleChecks": "文档规则检查",
     "title": "评估",
     "maintainersOnly": "评估工作区仅对技能维护者和管理员开放。",
     "notice": "仅维护者可见；结果由维护者提交，不代表平台认证。",

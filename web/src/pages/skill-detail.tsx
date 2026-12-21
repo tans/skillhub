@@ -1147,14 +1147,17 @@ export function SkillDetailPage() {
           </TabsContent>
 
           <TabsContent value="eval" className="mt-6">
-            {user && (skill.canManageLifecycle || hasRole('SUPER_ADMIN') || hasRole('SKILL_ADMIN')) ? (
-              selectedVersionEntry && !unavailableVersion ? (
-                <SkillEvalPanel key={String(selectedVersionEntry.id)} skillId={String(skill.id)} versionId={String(selectedVersionEntry.id)} actorId={String(user.userId)} />
-              ) : (
-                <p className="text-sm text-muted-foreground">{t('skillDetail.noVersions')}</p>
-              )
+            {selectedVersionEntry && !unavailableVersion ? (
+              <SkillEvalPanel
+                key={String(selectedVersionEntry.id)}
+                skillId={String(skill.id)}
+                versionId={String(selectedVersionEntry.id)}
+                actorId={user ? String(user.userId) : 'anonymous'}
+                canManage={Boolean(user && (skill.canManageLifecycle || hasRole('SUPER_ADMIN')
+                  || hasRole('SKILL_ADMIN') || hasRole('USER_ADMIN')))}
+              />
             ) : (
-              <p className="text-sm text-muted-foreground">{t('skillEval.maintainersOnly')}</p>
+              <p className="text-sm text-muted-foreground">{t('skillDetail.noVersions')}</p>
             )}
           </TabsContent>
 

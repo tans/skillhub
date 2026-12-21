@@ -21,6 +21,9 @@ import java.util.HexFormat;
 import java.util.UUID;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -60,6 +63,17 @@ public class SkillEvalController extends BaseApiController {
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
             @RequestBody ImportReport report, HttpServletRequest request) {
         return ok("skill.eval.saved", service.submit(skillId, versionId, actor, roles, report, AuditRequestContext.from(request)));
+    }
+
+    @io.swagger.v3.oas.annotations.Hidden
+    @GetMapping("/runs/{eventId}/input")
+    public ResponseEntity<byte[]> input(@PathVariable long skillId, @PathVariable long versionId,
+            @PathVariable UUID eventId, @RequestHeader("X-SkillHub-Signature") String signature) {
+        String signedInput = "GET /api/v1/skill-evals/" + skillId + "/" + versionId + "/runs/" + eventId + "/input";
+        verifySignature(signature, signedInput.getBytes(StandardCharsets.UTF_8));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .contentType(new MediaType("text", "plain", StandardCharsets.UTF_8))
+                .body(service.readRunInput(skillId, versionId, eventId));
     }
 
     @PutMapping("/runs/{eventId}")
