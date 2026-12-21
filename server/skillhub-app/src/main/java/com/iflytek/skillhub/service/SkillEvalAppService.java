@@ -133,8 +133,7 @@ public class SkillEvalAppService {
         if (!Set.of("PENDING", "DELIVERED", "RETRYING").contains(run.hookStatus())) {
             throw new DomainForbiddenException("error.forbidden");
         }
-        // Multica tool output can be visible in the workspace issue.
-        skillQuery.assertPublishedVersionReadable(skillId, versionId, null, Map.of());
+        // The signed runner may read the exact event version, including private skills.
         var file = files.findByVersionIdAndFilePath(versionId, "SKILL.md")
                 .orElseThrow(() -> new DomainNotFoundException("error.skill.eval.run.notFound"));
         try (var input = storage.getObject(file.getStorageKey())) {
