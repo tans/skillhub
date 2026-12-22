@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render as renderIsolated, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ReactElement } from 'react'
 import { SearchPage } from './search'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 const state = vi.hoisted(() => ({
   query: {} as Record<string, unknown>, favorites: [] as Array<Record<string, unknown>>, starredOnly: false,
@@ -23,11 +21,6 @@ vi.mock('@/shared/hooks/use-user-queries', () => ({ useMyStars: () => ({ data: s
 vi.mock('@/features/search/use-market-skills', async original => ({ ...await original<typeof import('@/features/search/use-market-skills')>(), useMarketSkills: () => state.query }))
 vi.mock('@/features/search/market-search-controls', () => ({ MarketSearchControls: ({ onSourceChange }: { onSourceChange: (source: string) => void }) => <button onClick={() => onSourceChange('github')}>change source</button> }))
 vi.mock('@/features/skill/skill-card', () => ({ SkillCard: ({ skill }: { skill: { displayName: string } }) => <article>{skill.displayName}</article> }))
-
-function render(page: ReactElement) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return renderIsolated(<QueryClientProvider client={client}>{page}</QueryClientProvider>)
-}
 
 let intersect: IntersectionObserverCallback
 class Observer {
