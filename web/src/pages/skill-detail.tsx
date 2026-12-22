@@ -8,6 +8,7 @@ import { useCrossSourceTwin } from '@/features/skill/cross-source-twin'
 import { CrossSourceTwinNotice } from '@/features/skill/cross-source-twin-notice'
 import { MarkdownRenderer } from '@/features/skill/markdown-renderer'
 import { SkillVisibilityDialog } from '@/features/skill/skill-visibility-dialog'
+import { MulticaImportButton } from '@/features/skill/multica-import-button'
 import { SkillHandoverPanel } from '@/features/skill/skill-handover-panel'
 import { SkillAvatar } from '@/features/skill/skill-avatar'
 import { SkillAvatarTakedown } from '@/features/skill/skill-avatar-takedown'
@@ -1531,6 +1532,12 @@ export function SkillDetailPage() {
           </svg>
           {t('skillDetail.download')}
         </Button>
+
+        {hasRole('SUPER_ADMIN') && skill.visibility === 'PUBLIC' && skill.status !== 'ARCHIVED'
+          && selectedVersionEntry?.status === 'PUBLISHED' && isVersionDownloadable && (
+          <MulticaImportButton key={String(skill.id) + ':' + selectedVersionEntry.version}
+            namespace={namespace} slug={slug} skillId={skill.id} version={selectedVersionEntry.version} />
+        )}
 
         <ShareButton
           namespace={namespace}
