@@ -348,7 +348,7 @@ public class RouteSecurityPolicyRegistry {
             ApiTokenPolicy.require(HttpMethod.GET, "/api/web/github-repositories/*/install-plan", "skill:read"),
             ApiTokenPolicy.require(HttpMethod.GET, "/api/v1/skill-evals/*/*", ApiTokenScopes.READ),
             ApiTokenPolicy.require(HttpMethod.POST, "/api/v1/skill-evals/*/*/reports", ApiTokenScopes.READ),
-            ApiTokenPolicy.allow(HttpMethod.PUT, "/api/v1/skill-evals/*/*/runs/*"),
+            ApiTokenPolicy.require(HttpMethod.PUT, "/api/v1/skill-evals/*/*/runs/*", ApiTokenScopes.MANAGE),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/cli/v1/auth/whoami"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/cli/v1/namespaces/*/skills"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/cli/v1/skills/search"),
