@@ -346,8 +346,8 @@ public class RouteSecurityPolicyRegistry {
             ApiTokenPolicy.require(HttpMethod.POST, "/api/v1/publish", "skill:submit"),
             ApiTokenPolicy.require(HttpMethod.GET, "/api/cli/v1/github-repositories/*/install-plan", "skill:read"),
             ApiTokenPolicy.require(HttpMethod.GET, "/api/web/github-repositories/*/install-plan", "skill:read"),
-            ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/skill-evals/*/*"),
-            ApiTokenPolicy.allow(HttpMethod.POST, "/api/v1/skill-evals/*/*/reports"),
+            ApiTokenPolicy.require(HttpMethod.GET, "/api/v1/skill-evals/*/*", ApiTokenScopes.READ),
+            ApiTokenPolicy.require(HttpMethod.POST, "/api/v1/skill-evals/*/*/reports", ApiTokenScopes.READ),
             ApiTokenPolicy.allow(HttpMethod.PUT, "/api/v1/skill-evals/*/*/runs/*"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/cli/v1/auth/whoami"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/cli/v1/namespaces/*/skills"),
@@ -370,6 +370,8 @@ public class RouteSecurityPolicyRegistry {
      * on exactly these routes; custom credential filters own their authentication.</p>
      */
     private static final Set<String> SESSION_ONLY_ROUTES = Set.of(
+            // Signed evaluator input is authenticated by its controller, never by an ordinary API token.
+            "GET /api/v1/skill-evals/*/*/runs/*/input",
             "ANY /api/v1/auth/session/bootstrap",
             "ANY /api/v1/auth/direct/login",
             "ANY /api/v1/auth/local/**",
