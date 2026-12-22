@@ -14,7 +14,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { tokenApi } from '@/api/client'
-import { RevealTokenButton } from './reveal-token-button'
+import { RevealTokenButton, useEnsureDefaultToken } from './reveal-token-button'
 import { Button } from '@/shared/ui/button'
 import {
   Table,
@@ -105,7 +105,7 @@ export function TokenList() {
     mode: 'never',
     customExpiresAt: '',
   })
-
+  useEnsureDefaultToken()
   const {
     data: responsePage,
     isLoading,
