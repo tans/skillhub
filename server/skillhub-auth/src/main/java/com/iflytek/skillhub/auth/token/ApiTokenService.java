@@ -42,10 +42,19 @@ public class ApiTokenService {
     private final Clock clock;
     private final ApiTokenScopeService scopeService;
 
+    private final TokenSecretCipher recovery;
+
     public ApiTokenService(ApiTokenRepository tokenRepo, Clock clock, ApiTokenScopeService scopeService) {
+        this(tokenRepo, clock, scopeService, new TokenSecretCipher(""));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ApiTokenService(ApiTokenRepository tokenRepo, Clock clock, ApiTokenScopeService scopeService,
+                           TokenSecretCipher recovery) {
         this.tokenRepo = tokenRepo;
         this.clock = clock;
         this.scopeService = scopeService;
+        this.recovery = recovery;
     }
 
     public record TokenCreateResult(String rawToken, ApiToken entity) {}
@@ -117,9 +126,37 @@ public class ApiTokenService {
         tokenRepo.findByUserIdAndNameIgnoreCaseAndRevokedAtIsNull(userId, normalizedName)
                 .ifPresent(existing -> {
                     existing.setRevokedAt(currentTime());
+                    existing.setEncryptedSecret(null);
                     tokenRepo.save(existing);
                 });
         return createToken(userId, name, scopeJson, expiresAt, caller);
+    }
+
+    public boolean recoveryEnabled() {
+        return recovery.enabled();
+    }
+
+    public boolean isRecoverable(ApiToken token) {
+        return recovery.enabled() && token.getEncryptedSecret() != null && token.isValid(currentTime());
+    }
+
+    @Transactional
+    public TokenCreateResult rotateRecoverableToken(String userId, String name, String scopeJson, String expiresAt) {
+        var result = rotateToken(userId, name, scopeJson, expiresAt);
+        if (recovery.enabled()) {
+            var token = result.entity();
+            token.setEncryptedSecret(recovery.seal(result.rawToken(), token.getUserId(), token.getTokenHash()));
+            tokenRepo.save(token);
+        }
+        return result;
+    }
+
+    @Transactional(readOnly = true)
+    public String revealOwnToken(Long tokenId, String userId) {
+        var token = tokenRepo.findById(tokenId)
+                .filter(t -> userId.equals(t.getUserId()) && isRecoverable(t))
+                .orElseThrow(() -> new DomainNotFoundException("error.token.notFound", tokenId));
+        return recovery.open(token.getEncryptedSecret(), userId, token.getTokenHash());
     }
 
     /**
@@ -140,6 +177,7 @@ public class ApiTokenService {
             .filter(t -> t.getUserId().equals(userId))
             .ifPresent(t -> {
                 t.setRevokedAt(currentTime());
+                t.setEncryptedSecret(null);
                 tokenRepo.save(t);
             });
     }
