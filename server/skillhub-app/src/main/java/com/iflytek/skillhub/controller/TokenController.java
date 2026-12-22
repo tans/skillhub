@@ -18,6 +18,9 @@ import com.iflytek.skillhub.dto.TokenExpirationUpdateRequest;
 import com.iflytek.skillhub.dto.TokenSummaryResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -59,7 +62,9 @@ public class TokenController extends BaseApiController {
         }
 
         var result = principal.tokenCapabilities() == null
-                ? apiTokenService.rotateToken(principal.userId(), request.name(), scopeJson, request.expiresAt())
+                ? (apiTokenService.recoveryEnabled()
+                    ? apiTokenService.rotateRecoverableToken(principal.userId(), request.name(), scopeJson, request.expiresAt())
+                    : apiTokenService.rotateToken(principal.userId(), request.name(), scopeJson, request.expiresAt()))
                 : apiTokenService.rotateToken(principal.userId(), request.name(), scopeJson, request.expiresAt(), principal);
         return ok("response.success.created", new TokenCreateResponse(
                 result.rawToken(),
@@ -90,10 +95,24 @@ public class TokenController extends BaseApiController {
             formatInstant(t.getExpiresAt()),
             formatInstant(t.getLastUsedAt()),
             capabilities(t),
-            legacyCompat(t)
+            legacyCompat(t),
+            principal.tokenCapabilities() == null && apiTokenService.isRecoverable(t)
         ));
         return ok("response.success.read", PageResponse.from(result));
     }
+
+    @PostMapping("/{id}/reveal")
+    public ResponseEntity<ApiResponse<TokenSecretResponse>> reveal(
+            @AuthenticationPrincipal PlatformPrincipal principal, @PathVariable Long id) {
+        if (principal == null || principal.tokenCapabilities() != null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "A signed-in browser session is required");
+        }
+        String token = apiTokenService.revealOwnToken(id, principal.userId());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(ok("response.success.read", new TokenSecretResponse(token)));
+    }
+
+    public record TokenSecretResponse(String token) {}
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> revoke(
@@ -119,7 +138,8 @@ public class TokenController extends BaseApiController {
                 formatInstant(token.getExpiresAt()),
                 formatInstant(token.getLastUsedAt()),
                 capabilities(token),
-                legacyCompat(token)
+                legacyCompat(token),
+                principal.tokenCapabilities() == null && apiTokenService.isRecoverable(token)
         ));
     }
 
