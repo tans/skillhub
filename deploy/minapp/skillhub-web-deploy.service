@@ -1,5 +1,5 @@
 [Unit]
-Description=Build and deploy the latest SkillHub web from main
+Description=Build and deploy the latest SkillHub web from DEV
 Wants=network-online.target
 After=network-online.target docker.service
 

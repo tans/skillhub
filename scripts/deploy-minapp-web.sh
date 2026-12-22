@@ -10,7 +10,7 @@ fi
 repo_root=$(git rev-parse --show-toplevel)
 production_dir=${SKILLHUB_MINAPP_DIR:-/data/skillhub}
 image_tag=skillhub-minapp-web:production
-compose=(docker compose -p skillhub --env-file .env.release -f compose.release.yml -f compose.host.yml -f compose.web.yml)
+compose=(docker compose -p skillhub --env-file .env.release -f compose.release.yml -f compose.host.yml -f compose.server.yml -f compose.web.yml)
 env_backup=
 container_changed=0
 
@@ -27,19 +27,19 @@ restore_on_error() {
 trap restore_on_error EXIT
 
 cd "$repo_root"
-[[ $(git branch --show-current) == main ]] || { echo "Deploy from main only." >&2; exit 1; }
-[[ -z $(git status --porcelain) ]] || { echo "Commit or remove source changes before deployment." >&2; exit 1; }
+[[ $(git branch --show-current) == DEV ]] || { echo "Deploy from DEV only." >&2; exit 1; }
+[[ -z $(git status --porcelain --untracked-files=no) ]] || { echo "Commit or remove source changes before deployment." >&2; exit 1; }
 
-git fetch origin main
-git pull --ff-only origin main
+git fetch origin DEV
+git merge --ff-only origin/DEV
 release_sha=$(git rev-parse HEAD)
 
-deployed_sha=$(python3 - "$repo_root/deploy/minapp/production.json" <<'PY'
+deployed_sha=$(python3 - "$production_dir/deployment.json" <<'PY'
 import json
 import sys
 from pathlib import Path
 
-print(json.loads(Path(sys.argv[1]).read_text())["web"]["source_revision"])
+print(json.loads(Path(sys.argv[1]).read_text())["web_release"]["source_revision"])
 PY
 )
 if git merge-base --is-ancestor "$deployed_sha" "$release_sha" \
@@ -146,7 +146,7 @@ PY
 
 git -C "$repo_root" add deploy/minapp/production.json
 git -C "$repo_root" commit -m "deploy: record SkillHub web release $release_sha"
-git -C "$repo_root" push origin main
+git -C "$repo_root" push origin DEV
 
 while IFS= read -r existing_image; do
   [[ -z $existing_image || $existing_image == "$image_tag" ]] || docker image rm "$existing_image"

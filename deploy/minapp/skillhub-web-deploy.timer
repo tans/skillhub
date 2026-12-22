@@ -1,5 +1,5 @@
 [Unit]
-Description=Check SkillHub main for web updates every ten minutes
+Description=Check SkillHub DEV for web updates every ten minutes
 
 [Timer]
 OnBootSec=3min

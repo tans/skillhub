@@ -35,14 +35,12 @@ docker compose -p skillhub --env-file .env.release -f compose.release.yml -f com
 
 ## 同步源码
 
-本次使用 main 的浅克隆（同步基线 `629be65109cc634525243faa6399a9d279905b60`），保留完整工作树；需要历史时再执行 `git fetch --unshallow origin`。没有自动合并上游，也没有切换生产版本。
-
-在 `/data/skillhub-code` 执行；不创建分支，不在生产目录执行开发脚本：
+生产源码使用 `tans/skillhub` 的 `DEV` 分支。在 `/data/skillhub-code` 执行：
 
 ```bash
 git status --short --branch
-git fetch origin main
-git merge --ff-only origin/main
+git fetch origin DEV
+git merge --ff-only origin/DEV
 git log -1 --format='%H %s'
 ```
 
@@ -54,7 +52,7 @@ git fetch upstream tag v0.2.26
 git rev-parse 'v0.2.26^{commit}'
 ```
 
-remote 已存在时跳过 add。main 与线上 v0.2.26 不是同一版本；生产镜像的 OCI revision 才是当前运行源码依据。开发环境使用独立 Compose 项目、端口和卷，禁止对生产执行 `make dev-all`、`make staging` 或任何 reset/clean。
+remote 已存在时跳过 add。实际运行源码以 `deployment.json` 和镜像 OCI revision 核对。开发环境使用独立 Compose 项目、端口和卷，禁止对生产执行 `make dev-all`、`make staging` 或任何 reset/clean。
 
 ## 备份与现有数据
 
