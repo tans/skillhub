@@ -82,7 +82,7 @@ import {
 } from '@/shared/hooks/use-skill-queries'
 import { usePromotionSourceState, useSubmitPromotion } from '@/shared/hooks/use-user-queries'
 import { useDirectPromotionRevocation, usePromotionRevocationHistory, useSubmitPromotionRevocation } from '@/features/promotion/use-promotion-revocations'
-
+import { MulticaImportButton } from '@/features/skill/multica-import-button'
 /**
  * Detail page for one skill and its version history.
  *
@@ -283,7 +283,7 @@ export function SkillDetailPage() {
   const isVersionInstallable = selectedVersionEntry?.status === 'PUBLISHED' && isVersionDownloadable
   const suiteMemberships = skill?.memberOfSuites?.items ?? skill?.entryForSuites ?? []
   const suiteMembershipTotal = skill?.memberOfSuites?.total ?? suiteMemberships.length
-
+  const canImportToMultica = hasRole('SUPER_ADMIN') && skill?.visibility === 'PUBLIC' && skill.status !== 'ARCHIVED' && isVersionInstallable
   useEffect(() => {
     // Recompute collapse rules whenever rendered documentation height changes so the page can keep
     // a readable summary section on different screen sizes.
@@ -1531,7 +1531,7 @@ export function SkillDetailPage() {
           </svg>
           {t('skillDetail.download')}
         </Button>
-
+        {canImportToMultica && selectedVersionEntry && <MulticaImportButton key={selectedVersionEntry.version} namespace={namespace} slug={slug} skillId={skill.id} version={selectedVersionEntry.version} />}
         <ShareButton
           namespace={namespace}
           slug={slug}
