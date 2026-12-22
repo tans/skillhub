@@ -14,6 +14,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { tokenApi } from '@/api/client'
+import { RevealTokenButton, useEnsureDefaultToken } from './reveal-token-button'
 import { Button } from '@/shared/ui/button'
 import {
   Table,
@@ -59,7 +60,6 @@ import {
 import { getTokenPreset, TOKEN_CAPABILITIES } from './token-capabilities'
 import { cn } from '@/shared/lib/utils'
 import { TokenPermissionDetails } from './token-permission-details'
-
 const PAGE_SIZE = 10
 type TokenPage = {
   items: ApiToken[]
@@ -105,7 +105,7 @@ export function TokenList() {
     mode: 'never',
     customExpiresAt: '',
   })
-
+  useEnsureDefaultToken()
   const {
     data: responsePage,
     isLoading,
@@ -479,7 +479,7 @@ export function TokenList() {
                             </p>
                             <code className="mt-1 block text-xs text-muted-foreground">
                               {token.tokenPrefix}…
-                            </code>
+                            </code>{'recoverable' in token && token.recoverable === true && <RevealTokenButton id={token.id} />}
                           </div>
                         </div>
                       </TableCell>

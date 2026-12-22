@@ -23,8 +23,13 @@ const api = vi.hoisted(() => ({
   getTokens: vi.fn(),
   deleteToken: vi.fn(),
   updateTokenExpiration: vi.fn(),
+  fetchJson: vi.fn().mockResolvedValue({ created: false }),
 }))
-vi.mock('@/api/client', () => ({ tokenApi: api }))
+vi.mock('@/api/client', () => ({
+  tokenApi: api,
+  ensureCsrfHeaders: async () => new Headers(),
+  fetchJson: api.fetchJson,
+}))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
 }))
@@ -84,6 +89,25 @@ describe('token capabilities UI', () => {
     fireEvent.click(screen.getByText('open'))
     expect(screen.queryByRole('group', { name: 'token.permissionsTitle' })).toBeNull()
     expect((screen.getByLabelText('createToken.nameLabel') as HTMLInputElement).value).toBe('')
+  })
+
+  it('fetches the raw value only after opening an eligible credential and clears it when closed', async () => {
+    api.getTokens.mockResolvedValue({
+      items: [{ id: 37, name: 'Default fixture', tokenPrefix: 'sk_fixture',
+        createdAt: '2026-01-01T00:00:00Z', recoverable: true }],
+      total: 1, page: 0, size: 10,
+    })
+    api.fetchJson.mockImplementation(async (url: string) =>
+      url.endsWith('/reveal') ? { token: 'fixture-full-value' } : { created: false },
+    )
+    mount(<TokenList />)
+    expect(screen.queryByDisplayValue('fixture-full-value')).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Show / copy Token' }))
+    expect(await screen.findByDisplayValue('fixture-full-value')).toBeDefined()
+    expect(api.fetchJson).toHaveBeenCalledWith('/api/v1/tokens/37/reveal',
+      expect.objectContaining({ method: 'POST', cache: 'no-store' }))
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByDisplayValue('fixture-full-value')).toBeNull())
   })
 
   it('renders expanded capabilities and the legacy marker from the server', async () => {
