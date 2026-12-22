@@ -151,6 +151,25 @@ public class ApiTokenService {
         return result;
     }
 
+    public boolean hasManagedDefault(String userId) {
+        return tokenRepo.existsByUserIdAndDefaultManagedTrue(userId);
+    }
+
+    public boolean isNameInUse(String userId, String name) {
+        return tokenRepo.existsByUserIdAndRevokedAtIsNullAndNameIgnoreCase(userId, name);
+    }
+
+    /** Called only by the default-token provisioner while it holds the owner row lock. */
+    @Transactional
+    void createManagedDefaultToken(String userId, String name, String scopeJson) {
+        if (!recovery.enabled()) return;
+        var result = createToken(userId, name, scopeJson);
+        var token = result.entity();
+        token.markDefaultManaged();
+        token.setEncryptedSecret(recovery.seal(result.rawToken(), token.getUserId(), token.getTokenHash()));
+        tokenRepo.save(token);
+    }
+
     @Transactional(readOnly = true)
     public String revealOwnToken(Long tokenId, String userId) {
         var token = tokenRepo.findById(tokenId)
