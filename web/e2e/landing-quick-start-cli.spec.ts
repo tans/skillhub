@@ -26,9 +26,9 @@ test.describe('Landing access methods (Real API)', () => {
     await expect(page.getByText('npx -y skicli@latest --version', { exact: true })).toBeVisible()
     await expect(page.getByText(/npx -y skicli@latest search weather/)).toBeVisible()
     await expect(page.getByText(/npx -y skicli@latest install @global\/weather/)).toBeVisible()
-    await expect(page.getByRole('link', { name: 'CLI docs' })).toHaveAttribute(
+    await expect(page.locator('#quickstart').getByRole('link', { name: 'CLI docs', exact: true })).toHaveAttribute(
       'href',
-      'https://github.com/tans/skicli',
+      'https://iflytek.github.io/skillhub/guide/cli.html',
     )
   })
 
