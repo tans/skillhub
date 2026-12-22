@@ -10,7 +10,7 @@
 
 ## 2026-12-22 DEV 同步核对
 
-本次切换到 `origin/DEV` 的 `33177f803`，该分支在当前 `main` (`7fa3137d`) 之上合入 PR #7 和 PR #8。已逐项复查本清单中的 Eval、用户与空间管理、市场空间筛选、游客发布、内置技能删除、skicli 指南、Jai 登录和 Minapp 部署实现。DEV 的新增实现是 Multica 技能导入接口和个人 API token 恢复，未替换现有管理入口、权限边界、空间筛选、游客发布约定、登录方式、skicli 文案或部署覆盖。`R__jai_0003_api_token_recovery.sql` 仅增加 Jai repeatable migration，服务端发布前须在备份和隔离数据库验证后执行。令牌恢复仍由当前会话用户授权，默认 token 只在账号激活或显式开关回填时创建，源码核对了加密存储、owner 范围和已有 token 保留规则。此次发布同时核对 Web 新增导入和 token 展示入口与服务端 API，生产验收需覆盖迁移、现有账号、令牌权限和两个公网入口。
+本次切换到 `origin/DEV` 的 `33177f803`，该分支在当前 `main` (`7fa3137d`) 之上合入 PR #7 和 PR #8。已逐项复查本清单中的 Eval、用户与空间管理、市场空间筛选、游客发布、内置技能删除、skicli 指南、Jai 登录和 Minapp 部署实现。DEV 的新增实现是 Multica 技能导入接口和个人 API token 恢复，未替换现有管理入口、权限边界、空间筛选、游客发布约定、登录方式、skicli 文案或部署覆盖。`R__jai_0003_api_token_recovery.sql` 仅增加 Jai repeatable migration，服务端发布前须在备份和隔离数据库验证后执行。令牌恢复仍由当前会话用户授权，默认 token 只在账号激活或显式开关回填时创建，源码核对了加密存储、owner 范围和已有 token 保留规则。2026-12-22 生产已运行 DEV Web 与服务端源码 `83e9be68`，容器健康、双域名首页/搜索/指南/OIDC 跳转通过，重复迁移成功。令牌恢复密钥独立置于生产私有 `.jai.env` 并另行 root-only 备份，批量回填关闭；生产 Multica CLI 尚未配置，导入接口保持不可用。Web 新交互、登录态 token 恢复及 Multica 导入未做真实账号端到端操作。
 
 ## 官方尚无同等实现，独立维护
 

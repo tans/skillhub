@@ -10,5 +10,16 @@
     "verified_at": "2026-12-22T02:21:52+00:00"
   },
   "server_image": "skillhub-minapp-server:83e9be68",
-  "database_and_storage": "existing persistent production volumes"
+  "database_and_storage": "existing persistent production volumes",
+  "server_release": {
+    "source_revision": "83e9be68f8b52ad1b7b3535cedb2eaa1dff6b14b",
+    "image": "skillhub-minapp-server:83e9be68",
+    "image_id": "sha256:3a541a341987bf98ff1a7568036fde790477d3c954c8bb79eb21b29f81d11292",
+    "verified_at": "2026-12-22T08:11:58+00:00",
+    "source_branch": "DEV",
+    "repeatable_migration": "R__jai_0003_api_token_recovery.sql",
+    "token_recovery_key_configured": true,
+    "bulk_token_backfill": false,
+    "multica_import_configured": false
+  }
 }
