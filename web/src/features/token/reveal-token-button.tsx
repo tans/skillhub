@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ensureCsrfHeaders, fetchJson } from '@/api/client'
 import { Button } from '@/shared/ui/button'
@@ -76,4 +77,19 @@ export function RevealTokenButton({ id }: { id: number }) {
       </DialogContent>
     </Dialog>
   </>
+}
+
+/** Existing users who have no copyable token get the same default as a newly activated user. */
+export function useEnsureDefaultToken() {
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    let active = true
+    ensureCsrfHeaders()
+      .then((headers) => fetchJson<{ created: boolean }>('/api/v1/tokens/default', { method: 'POST', headers }))
+      .then((result) => {
+        if (active && result.created) void queryClient.invalidateQueries({ queryKey: ['tokens'] })
+      })
+      .catch(() => { /* Listing and manual token management remain available. */ })
+    return () => { active = false }
+  }, [queryClient])
 }
