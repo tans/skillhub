@@ -44,6 +44,8 @@ public interface ApiTokenRepository extends JpaRepository<ApiToken, Long> {
                                      @Param("now") Instant now,
                                      Pageable pageable);
 
+    boolean existsByUserIdAndDefaultManagedTrue(String userId);
+
     boolean existsByUserIdAndRevokedAtIsNullAndNameIgnoreCase(String userId, String name);
     Optional<ApiToken> findByUserIdAndNameIgnoreCaseAndRevokedAtIsNull(String userId, String name);
 }
