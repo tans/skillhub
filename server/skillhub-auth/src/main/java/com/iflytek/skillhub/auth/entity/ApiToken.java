@@ -31,6 +31,11 @@ public class ApiToken {
     @Column(name = "token_hash", nullable = false, unique = true, length = 64)
     private String tokenHash;
 
+    @Column(name = "default_managed", nullable = false)
+    private boolean defaultManaged;
+
+    public void markDefaultManaged() { defaultManaged = true; }
+
     @Column(name = "encrypted_secret", length = 256)
     private String encryptedSecret;
 
