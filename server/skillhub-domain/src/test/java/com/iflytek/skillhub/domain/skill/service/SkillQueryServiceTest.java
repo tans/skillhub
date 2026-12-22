@@ -1352,7 +1352,7 @@ class SkillQueryServiceTest {
     }
 
     @Test
-    void testGetSkillDetail_ShouldNotGrantPrivateVisibilityToSuperAdminInPortal() throws Exception {
+    void testGetSkillDetail_ShouldAllowPrivateInspectionOnlyForAuthorizedAdmins() throws Exception {
         String namespaceSlug = "test-ns";
         String skillSlug = "test-skill";
         String userId = "super-1";
@@ -1367,8 +1367,16 @@ class SkillQueryServiceTest {
         when(namespaceRepository.findBySlug(namespaceSlug)).thenReturn(Optional.of(namespace));
         when(skillRepository.findByNamespaceIdAndSlug(1L, skillSlug)).thenReturn(List.of(skill));
 
+        SkillVersion published = new SkillVersion(1L, "1.0.0", "owner-1");
+        setId(published, 11L);
+        published.setStatus(SkillVersionStatus.PUBLISHED);
+        when(skillVersionRepository.findById(11L)).thenReturn(Optional.of(published));
+
+        var inspected = service.getSkillDetail(namespaceSlug, skillSlug, userId, Map.of(), Set.of("SUPER_ADMIN"));
+        assertEquals(1L, inspected.id());
+        assertFalse(inspected.canManageLifecycle());
         assertThrows(DomainForbiddenException.class, () ->
-                service.getSkillDetail(namespaceSlug, skillSlug, userId, Map.of(), Set.of("SUPER_ADMIN")));
+                service.getSkillDetail(namespaceSlug, skillSlug, "unrelated-user", Map.of(), Set.of()));
     }
 
     @Test
