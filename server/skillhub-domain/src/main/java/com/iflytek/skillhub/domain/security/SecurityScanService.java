@@ -46,10 +46,17 @@ public class SecurityScanService {
     private com.iflytek.skillhub.domain.skill.service.SkillDownloadService bundles;
     private TeamAutoPublicationService teamAutoPublication;
     private org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private org.springframework.beans.factory.ObjectProvider<com.iflytek.skillhub.domain.githubsync.GithubSyncScanCompletionHook> githubSyncScanCompletionHook;
 
     @Autowired(required = false)
     public void setTeamAutoPublication(@Lazy TeamAutoPublicationService service) {
         this.teamAutoPublication = service;
+    }
+
+    @Autowired
+    public void setGithubSyncScanCompletionHook(
+            org.springframework.beans.factory.ObjectProvider<com.iflytek.skillhub.domain.githubsync.GithubSyncScanCompletionHook> hook) {
+        this.githubSyncScanCompletionHook = hook;
     }
 
     @Autowired
@@ -213,6 +220,13 @@ public class SecurityScanService {
                 return;
             }
         }
+        if (githubSyncScanCompletionHook != null
+                && githubSyncScanCompletionHook.getIfAvailable() != null) {
+            githubSyncScanCompletionHook.getIfAvailable().lockForScanCompletion(versionId, audit);
+            if (audit.getScannedAt() != null) {
+                return;
+            }
+        }
         audit.markFailed(Instant.now(Clock.systemUTC()), reason);
         auditRepository.save(audit);
 
@@ -234,6 +248,10 @@ public class SecurityScanService {
                     if (teamAutoPublication != null) {
                         teamAutoPublication.onCurrentScanFailed(versionId, taskId);
                     }
+                    if (githubSyncScanCompletionHook != null
+                            && githubSyncScanCompletionHook.getIfAvailable() != null) {
+                        githubSyncScanCompletionHook.getIfAvailable().onCurrentScanFailed(versionId, taskId);
+                    }
                 });
     }
 
@@ -253,6 +271,13 @@ public class SecurityScanService {
         }
         if (teamAutoPublication != null) {
             teamAutoPublication.lockForScanCompletion(versionId, audit);
+            if (audit.getScannedAt() != null) {
+                return;
+            }
+        }
+        if (githubSyncScanCompletionHook != null
+                && githubSyncScanCompletionHook.getIfAvailable() != null) {
+            githubSyncScanCompletionHook.getIfAvailable().lockForScanCompletion(versionId, audit);
             if (audit.getScannedAt() != null) {
                 return;
             }
@@ -294,6 +319,11 @@ public class SecurityScanService {
             eventPublisher.publishEvent(new SkillEvaluationReadyEvent(versionId, true, null));
         } else if (currentAttempt && scannerType == ScannerType.SKILL_SCANNER && eventPublisher != null) {
             eventPublisher.publishEvent(new SkillEvaluationReadyEvent(versionId, false, "SECURITY_SCAN_UNSAFE"));
+        }
+        if (completedCurrentRound && githubSyncScanCompletionHook != null
+                && githubSyncScanCompletionHook.getIfAvailable() != null) {
+            githubSyncScanCompletionHook.getIfAvailable()
+                    .onCurrentScanCompleted(versionId, taskId, response.verdict());
         }
     }
 

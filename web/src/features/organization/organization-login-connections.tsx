@@ -1,7 +1,7 @@
 import type { OrganizationDetailSearch } from '@/app/router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { onboardingOverviewKey } from './organization-onboarding-overview-key'
-import { Plus, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { Fragment, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { organizationConnectionApi, type CasConnectionConfiguration, type DingTalkConnectionConfiguration, type FeishuConnectionConfiguration, type LdapConnectionConfiguration, type OrganizationLoginConnection } from '@/api/client'
@@ -24,6 +24,7 @@ import { OrganizationLdapRegistrations } from './organization-ldap-registrations
 import { ldapChecks, ldapMapping, LdapRevisionChecks } from './organization-ldap-checks'
 import { LdapFromLogin } from './organization-ldap-settings'
 import { ldapKey } from './organization-ldap-queries'
+import { findOidcProviderPreset, oidcProviderPresets } from './enterprise-oidc-provider-presets'
 
 const PAGE_SIZE = 20
 const touchAction = 'min-h-11 sm:min-h-0'
@@ -338,52 +339,51 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold">{t('organizationConnections.title')}</h2>
-          <p className="text-sm text-muted-foreground">{t('organizationConnections.purpose')}</p>
-        </div>
-        {canManage && (oidcEnabled || ldapEnabled || casEnabled || samlEnabled || gatewayEnabled || feishuEnabled || dingtalkEnabled || wecomEnabled) ? (
-          <div className="flex flex-wrap gap-2">
+      <div className="min-w-0 space-y-1">
+        <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold">{t('organizationConnections.title')}</h2>
+        <p className="text-sm text-muted-foreground">{t('organizationConnections.purpose')}</p>
+      </div>
+      {canManage && (oidcEnabled || ldapEnabled || casEnabled || samlEnabled || gatewayEnabled || feishuEnabled || dingtalkEnabled || wecomEnabled) ? (
+        <Card className="p-4">
+          <div className="min-w-0 space-y-1">
+            <h3 className="text-sm font-semibold">{t('organizationConnections.wizardTitle')}</h3>
+            <p className="text-xs text-muted-foreground">{t('organizationConnections.wizardDescription')}</p>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
             {oidcEnabled ? (
-              <Button className={touchAction} aria-haspopup="dialog" onClick={(event) => openEditor({ kind: 'create', protocol: 'OIDC' }, event.currentTarget)}>
-                <Plus className="size-4" aria-hidden="true" />
-                {t('organizationConnections.create')}
-              </Button>
-            ) : null}
-            {ldapEnabled ? (
-              <Button variant={oidcEnabled ? 'outline' : 'default'} className={touchAction} aria-haspopup="dialog"
-                onClick={(event) => openEditor({ kind: 'create', protocol: 'LDAP' }, event.currentTarget)}>
-                <Plus className="size-4" aria-hidden="true" />
-                {t('organizationLdapConnection.create')}
-              </Button>
-            ) : null}
-            {casEnabled ? (
-              <Button variant={oidcEnabled || ldapEnabled ? 'outline' : 'default'} className={touchAction} aria-haspopup="dialog"
-                onClick={(event) => openEditor({ kind: 'create', protocol: 'CAS' }, event.currentTarget)}>
-                <Plus className="size-4" aria-hidden="true" />
-                {t('organizationCas.create')}
+              <Button size="sm" className={touchAction} aria-haspopup="dialog"
+                onClick={(event) => openEditor({ kind: 'create', protocol: 'OIDC' }, event.currentTarget)}>
+                {t('organizationConnections.wizardOidc')}
               </Button>
             ) : null}
             {feishuEnabled ? (
-              <Button variant={oidcEnabled || ldapEnabled || casEnabled ? 'outline' : 'default'} className={touchAction} aria-haspopup="dialog"
+              <Button size="sm" variant="outline" className={touchAction} aria-haspopup="dialog"
                 onClick={(event) => openEditor({ kind: 'create', protocol: 'FEISHU' }, event.currentTarget)}>
-                <Plus className="size-4" aria-hidden="true" />
-                {t('organizationFeishu.create')}
+                {t('organizationConnections.wizardFeishu')}
               </Button>
             ) : null}
             {dingtalkEnabled ? (
-              <Button variant={oidcEnabled || ldapEnabled || casEnabled || feishuEnabled ? 'outline' : 'default'} className={touchAction} aria-haspopup="dialog"
+              <Button size="sm" variant="outline" className={touchAction} aria-haspopup="dialog"
                 onClick={(event) => openEditor({ kind: 'create', protocol: 'DINGTALK' }, event.currentTarget)}>
-                <Plus className="size-4" aria-hidden="true" />
-                {t('organizationDingtalk.create')}
+                {t('organizationConnections.wizardDingtalk')}
               </Button>
             ) : null}
             {wecomEnabled ? (
-              <Button variant={oidcEnabled || ldapEnabled || casEnabled || feishuEnabled || dingtalkEnabled ? 'outline' : 'default'} className={touchAction} aria-haspopup="dialog"
+              <Button size="sm" variant="outline" className={touchAction} aria-haspopup="dialog"
                 onClick={(event) => openEditor({ kind: 'create', protocol: 'WECOM' }, event.currentTarget)}>
-                <Plus className="size-4" aria-hidden="true" />
-                {t('organizationWorkplace.wecom.create')}
+                {t('organizationConnections.wizardWecom')}
+              </Button>
+            ) : null}
+            {ldapEnabled ? (
+              <Button size="sm" variant="outline" className={touchAction} aria-haspopup="dialog"
+                onClick={(event) => openEditor({ kind: 'create', protocol: 'LDAP' }, event.currentTarget)}>
+                {t('organizationConnections.wizardLdap')}
+              </Button>
+            ) : null}
+            {casEnabled ? (
+              <Button size="sm" variant="outline" className={touchAction} aria-haspopup="dialog"
+                onClick={(event) => openEditor({ kind: 'create', protocol: 'CAS' }, event.currentTarget)}>
+                {t('organizationConnections.wizardCas')}
               </Button>
             ) : null}
             {samlEnabled ? <SamlConnectionCreate organizationId={organizationId} onSaved={async (id) => {
@@ -397,8 +397,8 @@ export function OrganizationLoginConnections({ viewerId, organizationId, canMana
               await refresh()
             }} /> : null}
           </div>
-        ) : null}
-      </div>
+        </Card>
+      ) : null}
       {trialFeedback ? (
         <p role={trialFeedback.result === 'passed' ? 'status' : 'alert'}
           className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm [&[role=alert]]:text-destructive">
@@ -698,6 +698,34 @@ function DingtalkCallbackUrl({ url }: { url: string }) {
   )
 }
 
+function OidcProviderGuide({ preset }: { preset: ReturnType<typeof findOidcProviderPreset> }) {
+  const { t } = useTranslation()
+  const [copied, copy] = useCopyToClipboard()
+  const [copyError, setCopyError] = useState(false)
+  const scopes = 'openid profile email'
+  return (
+    <div className="rounded-lg border border-border/60 bg-muted/30 p-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-sm font-semibold">{t('organizationConnections.guideTitle')}</h4>
+        <Button type="button" size="sm" variant="outline" onClick={async () => {
+          setCopyError(false)
+          try { await copy(scopes) } catch { setCopyError(true) }
+        }}>{t(copied ? 'organizationConnections.guideScopesCopied' : 'organizationConnections.guideCopyScopes')}</Button>
+      </div>
+      <dl className="mt-3 grid gap-1.5 text-xs sm:grid-cols-[max-content_minmax(0,1fr)] sm:gap-x-3">
+        <dt className="text-muted-foreground">{t('organizationConnections.guideIssuer')}</dt>
+        <dd className="break-all">{preset.issuerTemplate || t('organizationConnections.guideIssuerHint')}</dd>
+        <dt className="text-muted-foreground">{t('organizationConnections.guideScopes')}</dt>
+        <dd><code>{scopes}</code></dd>
+        <dt className="text-muted-foreground">{t('organizationConnections.guideMapping')}</dt>
+        <dd>{t('organizationConnections.guideMappingValue')}</dd>
+      </dl>
+      {copyError ? <p role="alert" className="mt-2 text-xs text-destructive">{t('organizationConnections.guideCopyError')}</p> : null}
+      <p className="mt-2 text-xs text-muted-foreground">{t('organizationConnections.guideCallbackNote')}</p>
+    </div>
+  )
+}
+
 function CallbackUrl({ url, provider }: { url: string; provider?: 'wecom' }) {
   const { t } = useTranslation()
   const [copied, copy] = useCopyToClipboard()
@@ -952,6 +980,8 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
   const [displayName, setDisplayName] = useState('')
   const [issuer, setIssuer] = useState(editor.kind === 'create' ? '' : editor.draft.issuer ?? '')
   const [clientId, setClientId] = useState(editor.kind === 'create' ? '' : editor.draft.clientId ?? '')
+  const [providerPreset, setProviderPreset] = useState('generic')
+  const selectedProviderPreset = findOidcProviderPreset(providerPreset)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const pendingRef = useRef(false)
@@ -1204,6 +1234,30 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
                 </>
               ) : (
                 <>
+                  {editor.kind === 'create' ? (
+                    <div className="space-y-2">
+                      <Label htmlFor={`${id}-provider-preset`}>{t('organizationConnections.providerPreset')}</Label>
+                      <Select value={providerPreset} disabled={blocked} onValueChange={(nextId) => {
+                        const next = findOidcProviderPreset(nextId)
+                        const previous = selectedProviderPreset
+                        const previousLabel = previous.labelKey ? t(previous.labelKey) : previous.label
+                        const nextLabel = next.labelKey ? t(next.labelKey) : next.label ?? ''
+                        setProviderPreset(next.id)
+                        if (!displayName.trim() || displayName === previousLabel) setDisplayName(next.id === 'generic' ? '' : nextLabel)
+                        if (!issuer.trim() || issuer === previous.issuerTemplate) setIssuer(next.issuerTemplate)
+                      }}>
+                        <SelectTrigger id={`${id}-provider-preset`}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {oidcProviderPresets.map((preset) => (
+                            <SelectItem key={preset.id} value={preset.id}>
+                              {preset.labelKey ? t(preset.labelKey) : preset.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-muted-foreground">{t('organizationConnections.providerPresetHint')}</p>
+                    </div>
+                  ) : null}
                   <div className="space-y-2">
                     <Label htmlFor={`${id}-issuer`}>{t('organizationConnections.issuer')}</Label>
                     <Input id={`${id}-issuer`} type="url" value={issuer} onChange={(event) => setIssuer(event.target.value)}
@@ -1214,6 +1268,7 @@ function ConnectionEditorDialog({ organizationId, editor, stale, onClose, restor
                     <Input id={`${id}-client`} value={clientId} onChange={(event) => setClientId(event.target.value)}
                       maxLength={256} disabled={blocked} autoComplete="off" required />
                   </div>
+                  <OidcProviderGuide preset={selectedProviderPreset} />
                 </>
               )}
             </>
