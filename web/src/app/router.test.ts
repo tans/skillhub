@@ -50,12 +50,20 @@ describe('router', () => {
 
   it('requires a signed-in session for the publishing guide', async () => {
     vi.mocked(getCurrentUser).mockResolvedValueOnce(null)
-    const beforeLoad = router.routesById['/publish-guide'].options.beforeLoad
-    if (!beforeLoad) throw new Error('Expected a publishing guide guard')
-    const context = { location: { pathname: '/publish-guide', searchStr: '', hash: '' } } as Parameters<typeof beforeLoad>[0]
-    await expect(beforeLoad(context)).rejects.toSatisfy((error: unknown) => (
-      isRedirect(error) && error.options.to === '/login' && JSON.stringify(error.options.search) === JSON.stringify({ returnTo: '/publish-guide' })
-    ))
+    const children = (router.routeTree.children ?? []) as Array<{
+      fullPath?: string
+      options?: { beforeLoad?: (context: { location: { pathname: string; searchStr: string; hash: string } }) => Promise<unknown> }
+    }>
+    const guide = children.find((route) => route.fullPath === '/publish-guide')
+    expect(guide?.options?.beforeLoad).toBeDefined()
+    await expect(guide!.options!.beforeLoad!({
+      location: { pathname: '/publish-guide', searchStr: '', hash: '' },
+    })).rejects.toSatisfy((error: unknown) => {
+      if (!isRedirect(error)) return false
+      expect(error.options.to).toBe('/login')
+      expect(error.options.search).toEqual({ returnTo: '/publish-guide' })
+      return true
+    })
   })
 
   it('registers the device authorization route', () => {
