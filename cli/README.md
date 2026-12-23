@@ -262,16 +262,16 @@ Most Agents have both project-level and user-level skills directories. Use `--sc
 | `codex` | `<project>/.codex/skills/` | `~/.codex/skills/` |
 | `cursor` | `<project>/.cursor/skills/` | `~/.cursor/skills/` |
 | `dsh` (DeepSeek Harness) | `<project>/.dsh/skills/` | `~/.dsh/skills/` |
-| `github-copilot` | `<project>/.github-copilot/skills/` | `~/.github-copilot/skills/` |
+| `github-copilot` | `<project>/.github/skills/` | `~/.copilot/skills/` |
 | `gemini-cli` | `<project>/.gemini/skills/` | `~/.gemini/skills/` |
-| `windsurf` | `<project>/.windsurf/skills/` | `~/.windsurf/skills/` |
+| `windsurf` | `<project>/.windsurf/skills/` | `~/.codeium/windsurf/skills/` |
 | `kiro-cli` | `<project>/.kiro/skills/` | `~/.kiro/skills/` |
 | `roo` | `<project>/.roo/skills/` | `~/.roo/skills/` |
 | `trae` | `<project>/.trae/skills/` | `~/.trae/skills/` |
 | `trae-cn` | `<project>/.trae-cn/skills/` | `~/.trae-cn/skills/` |
 | `openhands` | `<project>/.openhands/skills/` | `~/.openhands/skills/` |
 | `openclaw` | `<project>/.openclaw/skills/` | `~/.openclaw/skills/` |
-| `opencode` | `<project>/.opencode/skills/` | `~/.opencode/skills/` |
+| `opencode` | `<project>/.opencode/skills/` | `~/.config/opencode/skills/` |
 | `kilo` | `<project>/.kilo/skills/` | `~/.kilo/skills/` |
 | `pi` (Pi) | `<project>/.pi/skills/` | `~/.pi/agent/skills/` |
 | `zcode` | `<project>/.zcode/skills/` | `~/.zcode/skills/` |
@@ -280,6 +280,10 @@ Most Agents have both project-level and user-level skills directories. Use `--sc
 For a custom path or an unsupported Agent directory, use `--dir` to specify the installation path. In interactive user scope, the `generic` target is offered alongside detected Agent targets. AStudio appears in that selector when `~/.acode/skills/` exists. When `--scope user|project` finds no matching agent directory, the CLI falls back to the `_fallback_` row above.
 
 DeepSeek Harness resolves project skills from the nearest Git repository root, while SkillHub CLI uses the current directory for project-scoped profiles. Run `--scope project --agent dsh` from the repository root. If `DSH_HOME` overrides the default `~/.dsh`, install with `--dir "$DSH_HOME/skills"`.
+
+OpenCode resolves its global config directory from `OPENCODE_CONFIG_DIR`, then `XDG_CONFIG_HOME/opencode`, falling back to `~/.config/opencode`. When either variable is set, install user-scope OpenCode skills with `--dir "$OPENCODE_CONFIG_DIR/skills"` or `--dir "$XDG_CONFIG_HOME/opencode/skills"`. The previous `~/.opencode/skills` user directory is not discovered by OpenCode and is not used as a fallback; existing installs there must be reinstalled with `--scope user --agent opencode` (or moved manually) to reach the supported location.
+
+Earlier CLI releases also used unsupported directories for GitHub Copilot (`.github-copilot/skills` for both scopes) and Windsurf (`~/.windsurf/skills` for user scope). OpenCode and GitHub Copilot discover skills in `.claude/skills` and `.agents/skills` as compatibility sources, and Windsurf discovers `.agents/skills` and `~/.agents/skills`; those paths are not used as migration fallbacks. Reinstall existing GitHub Copilot or Windsurf installs with `--scope user|project --agent <profile>` (or move them manually) to reach the supported locations above.
 
 ### File Structure After Installation
 
@@ -510,6 +514,62 @@ read-only inspection as `upgrade`/`outdated` and never repairs files. Applying a
 explicit `skillhub upgrade <coordinate>` (or a fresh `install --force`), matching the `--force`
 policy for local changes.
 
+### Verify Installed Skills
+
+`verify` is a read-only local content check for automation and CI. It reuses the same recorded file
+baseline and inspection as `list`/`upgrade`, compares raw file bytes with the SHA-256 hashes recorded
+at install time, and never repairs, downloads or executes a skill. Run it after an Agent may have
+edited installed files:
+
+```bash
+# Check every managed installation for the effective registry
+skillhub verify
+
+# Narrow the check like list
+skillhub verify --agent codex --agent claude-code
+skillhub verify --dir ./.agents/skills --registry https://skillhub.example.com
+
+# Machine-readable report for CI
+skillhub verify --json
+```
+
+Statuses are `matched`, `drifted`, `missing` and `unverified` per installation. `drifted` lists
+changed, added or removed files with `matched`, `drifted` or `missing` per file; `unverified` means
+there is no usable file baseline or the installation metadata is unsafe or inconsistent. The command
+exits `0` only when every selected installation is `matched` (including an empty selection), and
+exits `1` when any installation is `drifted`, `missing` or `unverified`. Usage errors keep the
+usual exit code.
+
+JSON shape (`--json`):
+
+```json
+{
+  "ok": false,
+  "registry": "https://skillhub.example.com",
+  "summary": { "checked": 1, "matched": 0, "drifted": 1, "missing": 0, "unverified": 0 },
+  "items": [
+    {
+      "coordinate": "@team/code-review",
+      "registry": "https://skillhub.example.com",
+      "namespace": "team",
+      "slug": "code-review",
+      "version": "1.0.0",
+      "agent": "codex",
+      "installDir": "/work/repo/.agents/skills/code-review",
+      "installedAt": "2026-04-28T06:00:00.000Z",
+      "status": "drifted",
+      "files": [
+        { "path": "SKILL.md", "status": "drifted" }
+      ]
+    }
+  ]
+}
+```
+
+Line-ending changes are reported as drift because bytes are authoritative: converting a script to
+CRLF can make it fail. To restore a managed installation, review the changes and use an explicit
+`skillhub upgrade <coordinate>` or `skillhub install --force`; no repair happens automatically.
+
 ### Remove Skills
 
 ```bash
@@ -666,6 +726,7 @@ Update mechanism:
 | `skillhub upgrade <coordinate...> [--namespace <slug>] [--agent <profile>] [--dir <path>] [--registry <url>] [--token <token>] [--check] [--force] [--json]` | Upgrade explicitly selected installed skills |
 | `skillhub outdated [--namespace <slug>] [--agent <profile>] [--dir <path>] [--registry <url>] [--token <token>] [--json]` | List installed skills with newer registry versions (read-only) |
 | `skillhub list [--agent <profile>] [--dir <path>] [--registry <url>] [--json]` | List installed skills |
+| `skillhub verify [--agent <profile>] [--dir <path>] [--registry <url>] [--json]` | Verify installed skills against recorded content hashes (read-only) |
 | `skillhub remove <coordinate> [--agent <profile>] [--all] [--remote] [--hard] [--namespace <slug>] [--registry <url>] [--token <token>] [--json]` | Remove a skill |
 | `skillhub doctor [--json]` | Scan project metadata and merge into inventory, preserving entries outside the scan |
 | `skillhub doctor --health [--offline] [--registry <url>] [--token <token>] [--json]` | Read-only health diagnosis; does not repair inventory or start login |
@@ -691,7 +752,8 @@ Update mechanism:
   workspace states; `diff` shows changed entries; `pull --check` previews pulling the namespace.
   `publish` uploads one local package, while `sync push` also supports workspace selection and review
   submission. Server policy decides whether an upload is published or requires review.
-- `search` finds remote skills; `list` reads installed records; `doctor` scans local metadata and can
+- `search` finds remote skills; `list` reads installed records; `verify` checks them read-only against
+  their recorded content hashes with a nonzero exit code for automation; `doctor` scans local metadata and can
   write inventory. `remove` is local by default; `--remote` explicitly selects remote deletion.
   `login` stores a verified credential, `whoami` verifies the current identity, and `logout` removes
   that Registry's credential. `help` and `version` remain available offline.

@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next'
 import { ApiError, organizationApi, type OrganizationDetail, type OrganizationOnboardingOverviewResponse } from '@/api/client'
 import type { OrganizationDetailSearch } from '@/app/router'
 import { copyToClipboard } from '@/shared/lib/clipboard'
-import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { Button, buttonVariants } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { onboardingOverviewKey } from './organization-onboarding-overview-key'
@@ -54,6 +53,27 @@ function nextStep({ login, directory, firstLogin, entitlements }: OrganizationOn
   }
 }
 
+function connectionHealthKey(connection: {
+  status: string
+  activeRevisionNumber?: number | null
+  activeProbeStatus: string
+  activeRevisionLastSuccessfulLoginAt?: string | null
+}) {
+  if (connection.status !== 'ACTIVE') {
+    return { key: 'healthNeedsAttention', tone: 'warning', step: 'healthStepActivateConnection' } as const
+  }
+  if (connection.activeRevisionNumber == null || connection.activeProbeStatus === 'UNTESTED') {
+    return { key: 'healthAwaitingProbe', tone: 'muted', step: 'healthStepProbe' } as const
+  }
+  if (connection.activeProbeStatus === 'FAILED') {
+    return { key: 'healthNeedsAttention', tone: 'warning', step: 'healthStepReviewProbe' } as const
+  }
+  if (!connection.activeRevisionLastSuccessfulLoginAt) {
+    return { key: 'healthAwaitingTrial', tone: 'warning', step: 'healthStepTrial' } as const
+  }
+  return { key: 'healthHealthy', tone: 'success' } as const
+}
+
 function EmployeeSignInActions({ slug }: { slug: string }) {
   const { t } = useTranslation()
   const router = useRouter()
@@ -97,7 +117,7 @@ function EmployeeSignInActions({ slug }: { slug: string }) {
 }
 
 export function OrganizationOnboardingOverview({ viewerId, organizationId, permissions, canManageEnrollment }: Props) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const canViewIdentity = permissions?.canViewLoginConnections === true || permissions?.canViewDirectoryConnections === true || permissions?.canManageDomains === true
   const query = useQuery({
     queryKey: onboardingOverviewKey(viewerId, organizationId),
@@ -122,19 +142,55 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
     firstLogin,
     entitlements,
   })
+  const extraActions: Array<{ key: string; view: View; label: string }> = []
+  const addAction = (key: string, view: View, label: string) => {
+    if (next && next.view === view && next.label === label) return
+    if (!extraActions.some((item) => item.key === key || (item.view === view && item.label === label))) {
+      extraActions.push({ key, view, label })
+    }
+  }
+  if (login && canManageLogin && !login.unavailable) {
+    for (const connection of login.connections ?? []) {
+      if (connection.status !== 'ACTIVE') addAction(`activate-${connection.id}`, 'login', 'goActivateConnection')
+      else if (connection.activeRevisionNumber == null || connection.activeProbeStatus === 'UNTESTED') addAction(`probe-${connection.id}`, 'login', 'goProbeConnection')
+      else if (connection.activeProbeStatus === 'FAILED') addAction(`review-${connection.id}`, 'login', 'goReviewProbe')
+    }
+  }
+  if (directory && directory.canManage && permissions?.canManageDirectoryConnections === true) {
+    const sources = directory.sources ?? []
+    if (sources.some((source) => source.status !== 'ACTIVE')) addAction('directory-inactive', 'directory', 'goDirectoryReview')
+    if (sources.some((source) => source.protocol === 'SCIM_2_0' ? !source.hasReceivedMembers
+      : source.latestRunStatus !== 'APPLIED' && source.latestRunStatus !== 'NO_CHANGES')) {
+      addAction('directory-review', 'directory', 'goDirectoryReview')
+    }
+  }
+  if (firstLogin && !firstLogin.unavailable && firstLogin.registrationEnabled && (firstLogin.eligibleCount ?? 0) > 0) {
+    addAction('first-login', 'first-login', 'goFirstLogin')
+  }
+  if (entitlements && !entitlements.unavailable && entitlements.mappings?.some((mapping) =>
+    mapping.manageable && mapping.status === 'ACTIVE' && mapping.latestRunStatus !== 'NO_CHANGES'
+      && (!mapping.lastAppliedAt || ['PREVIEWED', 'PENDING_APPLY', 'CONFLICT', 'FAILED'].includes(mapping.latestRunStatus ?? '')))) {
+    addAction('entitlements', 'entitlements', 'goReviewMappings')
+  }
   const denied = query.error instanceof ApiError && [401, 403, 404].includes(query.error.status)
   const refresh = () => { void query.refetch() }
+  const policyState = visible?.policy?.state ?? 'OPTIONAL'
+  const mappingCount = entitlements?.mappings?.length ?? 0
+  const namespaceCount = new Set((entitlements?.mappings ?? []).map((mapping) => mapping.namespaceSlug).filter(Boolean)).size
+  const memberCount = firstLogin?.eligibleCount ?? 0
+  const summary = visible ? [
+    ...(login ? [{ key: 'login', label: t(`${labels}.summaryLogin`), value: login.unavailable ? '—' : String(login.connections?.filter((connection) => connection.status !== 'DISABLED').length ?? 0) }] : []),
+    ...(domains ? [{ key: 'domains', label: t(`${labels}.summaryDomains`), value: domains.unavailable ? '—' : String(domains.enabledCount ?? 0) }] : []),
+    ...(directory ? [{ key: 'directory', label: t(`${labels}.summaryDirectory`), value: directory.unavailable ? '—' : String(directory.sources?.filter((source) => source.status === 'ACTIVE').length ?? 0) }] : []),
+    ...(entitlements ? [{ key: 'mappings', label: t(`${labels}.summaryMappings`), value: entitlements.unavailable ? '—' : String(entitlements.mappings?.filter((mapping) => mapping.status === 'ACTIVE').length ?? 0) }] : []),
+  ] : []
 
-  const overviewLink = (view: View, label: string, variant: 'ghost' | 'default' = 'ghost') => (
-    <Link to="/dashboard/organizations/$organizationId" params={{ organizationId }} search={view === 'first-login'
-      ? { section: 'employees' } : { section: 'identity', view }}
+  const overviewLink = (view: View, label: string, variant: 'ghost' | 'default' | 'outline' = 'ghost') => (
+    <Link to="/dashboard/organizations/$organizationId" params={{ organizationId }} search={{ section: 'identity', view }}
       className={buttonVariants({ variant, size: 'sm', className: actionClassName })}>
       {label}<ArrowRight className="size-4 shrink-0" aria-hidden="true" />
     </Link>
   )
-  const timestamp = (value: string) => <time dateTime={value}>{formatLocalDateTime(value, i18n.language)}</time>
-  const status = (prefix: string, value?: string | null) => value
-    ? t(`${prefix}.${value}`, { defaultValue: t(`${labels}.unknownStatus`) }) : t(`${labels}.unknownStatus`)
   const row = (title: string, unavailable: boolean | undefined | null, content: ReactNode, actions: ReactNode) => (
     <li className="grid min-w-0 gap-2 px-4 py-4 sm:px-5 lg:grid-cols-[minmax(8rem,1fr)_minmax(0,2.5fr)_minmax(0,1.25fr)] lg:items-start lg:gap-4">
       <h3 className="break-words text-sm font-semibold">{title}</h3>
@@ -158,7 +214,7 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
   return (
     <section aria-labelledby="organization-onboarding-overview-heading" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="organization-onboarding-overview-heading" className="text-xl font-semibold">{t(`${labels}.title`)}</h2>
+        <h2 id="organization-onboarding-overview-heading" className="text-xl font-semibold">{t('organizations.enterpriseOverview')}</h2>
         {visible ? (
           <Button variant="outline" size="sm" onClick={refresh} disabled={query.isFetching}>
             <RefreshCw className="size-4" aria-hidden="true" />{t(`${labels}.refresh`)}
@@ -176,10 +232,29 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
         <p role="status" className="text-sm text-muted-foreground">{t('organizations.noSectionAccess')}</p>
       ) : null}
       {next ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3">
-          <p className="text-sm font-semibold">{t(`${labels}.nextStep`)}</p>
-          {overviewLink(next.view, t(`${labels}.${next.label}`), 'default')}
+        <div className="space-y-2 rounded-lg border border-border bg-muted/40 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-semibold">{t(`${labels}.nextStep`)}</p>
+            {overviewLink(next.view, t(`${labels}.${next.label}`), 'default')}
+          </div>
+          {extraActions.length ? (
+            <ul className="flex flex-wrap gap-2 border-t border-border pt-2">
+              {extraActions.slice(0, 3).map((action) => (
+                <li key={action.key}>{overviewLink(action.view, t(`${labels}.${action.label}`), 'outline')}</li>
+              ))}
+            </ul>
+          ) : null}
         </div>
+      ) : null}
+      {summary.length ? (
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {summary.map((item) => (
+            <div key={item.key} className="min-w-0 rounded-lg border border-border bg-muted/20 px-4 py-3">
+              <dt className="text-xs text-muted-foreground">{item.label}</dt>
+              <dd className="mt-1 text-xl font-semibold text-foreground">{item.value}</dd>
+            </div>
+          ))}
+        </dl>
       ) : null}
       {login || domains || directory || firstLogin || entitlements || canManageEnrollment ? (
         <Card className="py-0">
@@ -189,39 +264,31 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
               {!login.available && canManageLogin ? <p>{t(`${labels}.loginUnavailableHelp`)}</p> : null}
               {shareableSlug ? <EmployeeSignInActions key={shareableSlug} slug={shareableSlug} /> : null}
               {login.connections?.length ? (
-                <ul className="divide-y divide-border">
-                  {login.connections.map((connection) => (
-                    <li key={connection.id} className="space-y-2 py-3 first:pt-0">
-                      <div>
-                        <h4 className="font-medium text-foreground">{connection.displayName || t('organizationConnections.unnamed')}</h4>
-                        <p>
-                          {status(`${labels}.protocol`, connection.protocol)} {' · '}
-                          {status('organizationConnections.status', connection.status)} {' · '}
-                          {t(`${labels}.${connection.publiclyAvailable ? 'availableToEmployees' : 'unavailableToEmployees'}`)}
-                        </p>
-                      </div>
-                      <dl className="grid gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] [&>dt]:font-medium [&>dd+dt]:mt-1 sm:[&>dd+dt]:mt-0">
-                        <dt>{t(`${labels}.activeRevision`)}</dt>
-                        <dd>{connection.activeRevisionNumber ?? t(`${labels}.noActiveRevision`)}</dd>
-                        {connection.activeRevisionNumber != null ? (
-                          <>
-                            <dt>{t(`${labels}.activeProbe`)}</dt>
-                            <dd>{status(`${labels}.probeStatus`, connection.activeProbeStatus)}</dd>
-                            <dt>{t(`${labels}.activeRevisionLogin`)}</dt>
-                            <dd>{connection.activeRevisionLastSuccessfulLoginAt
-                              ? timestamp(connection.activeRevisionLastSuccessfulLoginAt)
-                              : t(`${labels}.${connection.publiclyAvailable ? 'awaitingTestLogin' : 'noRevisionLogin'}`)}</dd>
-                          </>
-                        ) : null}
-                        <dt>{t(`${labels}.lastLogin`)}</dt>
-                        <dd>{connection.lastSuccessfulLoginAt ? timestamp(connection.lastSuccessfulLoginAt) : t(`${labels}.noLogin`)}</dd>
-                      </dl>
-                      {connection.protocol === 'LDAP' && connection.publiclyAvailable && connection.activeRevisionNumber != null
-                        && !connection.activeRevisionLastSuccessfulLoginAt && canManageLogin ? (
-                        <p>{t(`${labels}.ldapTrialHelp`)}</p>
-                      ) : null}
-                    </li>
-                  ))}
+                <div role="note" className="rounded-lg border border-border bg-muted/30 p-3 text-xs">
+                  <p className="font-medium text-foreground">{t(`${labels}.connectionImpactTitle`)}</p>
+                  <p className="mt-1">
+                    {t(`${labels}.connectionImpactSummary`, {
+                      namespaces: namespaceCount,
+                      mappings: mappingCount,
+                      members: memberCount,
+                      policy: t(`organizationLoginPolicy.state.${policyState}`, { defaultValue: policyState }),
+                    })}
+                  </p>
+                </div>
+              ) : null}
+              {login.connections?.length ? (
+                <ul className="flex flex-wrap gap-2">
+                  {login.connections.map((connection) => {
+                    const health = connectionHealthKey(connection)
+                    return (
+                      <li key={connection.id} className="flex min-w-0 items-center gap-2 rounded-full border border-border bg-background px-2.5 py-1 text-xs">
+                        <span className="max-w-48 truncate font-medium text-foreground">{connection.displayName || t('organizationConnections.unnamed')}</span>
+                        <span className={health.tone === 'success' ? 'text-emerald-700 dark:text-emerald-400' : health.tone === 'warning' ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}>
+                          {t(`${labels}.${health.key}`)}
+                        </span>
+                      </li>
+                    )
+                  })}
                 </ul>
               ) : <p>{t('organizationConnections.empty')}</p>}
             </>, overviewLink('login', t(login.canRotateSecrets && permissions?.canRotateLoginSecrets
@@ -231,39 +298,10 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
               <p>{t('organizationDomains.enabledCount', { count: domains.enabledCount ?? 0 })}</p>,
               overviewLink('domains', t('organizationDomains.manage'))) : null}
             {directory ? row(t('organizationDirectoryWorkspace.sourcesTitle'), directory.unavailable, <>
-              {(['SCIM_2_0', 'FEISHU', 'LDAP', 'AD', 'DINGTALK', 'WECOM'] as const).map((protocol) => {
-                const scim = protocol === 'SCIM_2_0'
-                const name = t(scim ? 'organizationDirectoryConnections.scim' : protocol === 'FEISHU'
-                  ? 'organizationDirectoryWorkspace.feishu' : `organizationDirectoryEmployees.sources.${protocol}`)
-                const sources = directory.sources?.filter((source) => source.protocol === protocol) ?? []
-                if (!scim && protocol !== 'FEISHU' && !sources.length) return null
-                const enabled = scim ? directory.scimEnabled : protocol === 'FEISHU' ? directory.feishuEnabled : sources.some((source) => source.pullEnabled)
-                return (
-                  <div key={protocol} className="space-y-1">
-                    <p><span className="font-medium text-foreground">{name}</span>
-                      {!enabled ? <> {' · '}{t(`${labels}.providerUnavailable`)}</> : null}
-                      {!sources.length && enabled ? <> {' · '}{t(`${labels}.notConfigured`)}</> : null}</p>
-                    {sources.map((source) => (
-                      <p key={source.id}>
-                        {status('organizationDirectoryConnections.status', source.status)} {' · '}
-                        {scim && source.receivedAt ? t('organizationDirectoryWorkspace.received', {
-                          date: formatLocalDateTime(source.receivedAt, i18n.language), http: source.httpStatus,
-                        }) : scim ? t(`${labels}.${source.hasReceivedMembers ? 'scimReceived' : 'scimNoMembers'}`)
-                          : source.latestRunStatus ? status('organizationDirectoryReconciliation.runStatus', source.latestRunStatus)
-                            : t('organizationDirectoryReconciliation.noRuns')}
-                        {!scim && source.latestRunAt ? <> {' · '}{timestamp(source.latestRunAt)}</> : null}
-                        {source.lastAppliedAt ? <> {' · '}{t('organizationDirectoryWorkspace.lastAppliedAt')} {timestamp(source.lastAppliedAt)}</> : null}
-                        {source.latestRunStatus === 'READY' || source.latestRunStatus === 'FAILED' ? <>
-                          {' · '}<Link to="/dashboard/organizations/$organizationId" params={{ organizationId }}
-                            search={{ section: 'identity', view: 'directory', sourceId: source.id }} className="underline underline-offset-2">
-                            {name} · {t(`${labels}.viewDirectory`)}
-                          </Link>
-                        </> : null}
-                      </p>
-                    ))}
-                  </div>
-                )
-              })}
+              <p>{t(`${labels}.activeSources`, {
+                count: directory.sources?.filter((source) => source.status === 'ACTIVE').length ?? 0,
+                total: directory.sources?.length ?? 0,
+              })}</p>
             </>, <>
               {overviewLink('directory', t(directory.scimEnabled && directory.canRotateSecrets && permissions?.canRotateDirectorySecrets
                 && directory.sources?.some((source) => source.protocol === 'SCIM_2_0' && source.status !== 'DISABLED')
@@ -277,25 +315,11 @@ export function OrganizationOnboardingOverview({ viewerId, organizationId, permi
               <p>{t(`${labels}.pending`, { count: firstLogin.pendingCount ?? 0 })}</p>
             </>, overviewLink('first-login', t(`${labels}.viewRegistrations`))) : null}
             {entitlements ? row(t('namespaceEntitlements.title'), entitlements.unavailable, <>
-              {!entitlements.mappings?.length ? <p>{t('namespaceEntitlements.empty')}</p> : null}
-              {entitlements.mappings?.map((mapping) => (
-                <div key={mapping.id} className="space-y-1">
-                  <p><span className="font-medium text-foreground">{t(`${labels}.mapping`, {
-                    group: mapping.groupDisplayName || t(`${labels}.unknownGroup`),
-                    namespace: mapping.namespaceDisplayName || mapping.namespaceSlug,
-                  })}</span> {' · '}{status('namespaceEntitlements.mappingStatus', mapping.status)}</p>
-                  <p>{mapping.lastAppliedAt ? <>
-                    {t(`${labels}.lastApplied`)} {' '}{timestamp(mapping.lastAppliedAt)}
-                  </> : t(`${labels}.notApplied`)}</p>
-                  {mapping.latestRunStatus ? (
-                    <p>{t(`${labels}.latestRun`, { status: status('namespaceEntitlements.runStatus', mapping.latestRunStatus) })}</p>
-                  ) : null}
-                </div>
-              ))}
-              {entitlements.mappings?.length ? <p>{t(`${labels}.resourceAccess`)}</p> : null}
+              <p>{t(`${labels}.mappingsSummary`, { count: entitlements.mappings?.length ?? 0 })}</p>
+              {entitlements.mappings?.length ? <p>{t(`${labels}.resourceAccess`)}</p> : <p>{t('namespaceEntitlements.empty')}</p>}
             </>, overviewLink('entitlements', t(`${labels}.viewMappings`))) : null}
             {canManageEnrollment ? row(t(labels + '.defaultTeams'), false, <p>{t(labels + '.defaultTeamsHelp')}</p>, (
-              <Link to="/dashboard/organizations/$organizationId" params={{ organizationId }} search={{ section: 'namespace-enrollment' }}
+              <Link to="/dashboard/organizations/$organizationId" params={{ organizationId }} search={{ section: 'identity', view: 'entitlements' }}
                 data-testid="organization-onboarding-default-teams"
                 className={buttonVariants({ variant: 'ghost', size: 'sm', className: actionClassName })}>
                 {t(labels + '.manageDefaultTeams')}<ArrowRight className="size-4 shrink-0" aria-hidden="true" />

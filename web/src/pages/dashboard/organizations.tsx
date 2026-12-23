@@ -1,19 +1,21 @@
 import { Link, useNavigate, useParams, useRouteContext, useSearch } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Building2, ChevronRight, KeyRound, ShieldCheck, UserPlus, Users, X } from 'lucide-react'
+import { ArrowLeft, Building2, ChevronRight, KeyRound, ShieldAlert, UserPlus, Users, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getEnterpriseCasRuntimeConfig, getEnterpriseLdapRuntimeConfig, getEnterpriseOidcRuntimeConfig, getEnterpriseSamlRuntimeConfig, getEnterpriseGatewayRuntimeConfig, organizationApi, type OrganizationDetail, type OrganizationRole } from '@/api/client'
+import { ApiError, getEnterpriseCasRuntimeConfig, getEnterpriseLdapRuntimeConfig, getEnterpriseOidcRuntimeConfig, getEnterpriseSamlRuntimeConfig, getEnterpriseGatewayRuntimeConfig, organizationApi, type OrganizationDetail, type OrganizationRole } from '@/api/client'
 import { APP_SHELL_PAGE_CLASS_NAME } from '@/app/page-shell-style'
 import type { OrganizationDetailSearch } from '@/app/router'
 import { useAuth } from '@/features/auth/use-auth'
-import { NamespaceEnrollment } from '@/features/namespace-enrollment/namespace-enrollment'
 import { OrganizationLoginConnections } from '@/features/organization/organization-login-connections'
 import { OrganizationDirectoryEmployees } from '@/features/organization/organization-directory-employees'
 import { OrganizationDirectoryWorkspace } from '@/features/organization/organization-directory-workspace'
 import { OrganizationDomains } from '@/features/organization/organization-domains'
 import { OrganizationNamespaceEntitlements } from '@/features/organization/organization-namespace-entitlements'
+import { OrganizationOidcPreauthorizations } from '@/features/organization/organization-oidc-preauthorizations'
 import { OrganizationOnboardingOverview } from '@/features/organization/organization-onboarding-overview'
+import { OrganizationLoginPolicyCard } from '@/features/organization/organization-login-policy'
+import { OrganizationSetupLinksPanel } from '@/features/organization/organization-setup-links'
 import { OrganizationCasLink } from '@/features/organization/organization-cas-link'
 import { OrganizationSamlLink } from '@/features/organization/organization-saml-link'
 import { OrganizationLdapLink } from '@/features/organization/organization-ldap-link'
@@ -21,6 +23,8 @@ import { OrganizationOidcLink } from '@/features/organization/organization-oidc-
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { DashboardPageHeader } from '@/shared/components/dashboard-page-header'
 import { Pagination } from '@/shared/components/pagination'
+import { handleApiError } from '@/shared/lib/api-error'
+import { withBasePath } from '@/shared/lib/base-path'
 import { toast } from '@/shared/lib/toast'
 import { Button, buttonVariants } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
@@ -258,10 +262,13 @@ export function OrganizationsPage() {
 
 const organizationRoute = '/dashboard/organizations/$organizationId' as const
 const organizationSections = [
-  { value: 'members', label: 'organizations.members', icon: Users },
-  { value: 'identity', label: 'organizations.identityAccess', icon: KeyRound },
-  { value: 'namespace-enrollment', label: 'namespaceEnrollment.title', icon: ShieldCheck },
+  { value: 'members', label: 'organizations.membersAndTeams', icon: Users },
+  { value: 'identity', label: 'organizations.identityAndLogin', icon: KeyRound },
 ] as const
+
+function organizationInitial(name: string | undefined) {
+  return Array.from((name ?? '').trim())[0]?.toUpperCase() || '企'
+}
 
 type OrganizationScope = { viewerId: string; organizationId: string }
 
@@ -276,14 +283,34 @@ export function OrganizationMembersPage() {
 }
 
 function OrganizationDetailPage({ viewerId, organizationId, search }: OrganizationScope & { search: OrganizationDetailSearch }) {
-  const { section, view, mappingId, runId, sourceId, membershipId, page, q, fromMembers, memberPage, fromList } = search
+  const { section: rawSection, view: rawView, mappingId, runId, sourceId, membershipId, page, q, fromMembers, memberPage, fromList } = search
+  const section = rawSection === 'namespace-enrollment' ? 'identity' : rawSection
+  const view = rawSection === 'namespace-enrollment' ? 'entitlements' : rawView
   const { t } = useTranslation()
   const detail = useQuery({
     queryKey: ['organizations', viewerId, 'detail', organizationId],
     queryFn: () => organizationApi.get(organizationId),
     refetchOnWindowFocus: true,
+    meta: { skipGlobalErrorHandler: true },
   })
+  const enterpriseLoginError = detail.error instanceof ApiError
+    && detail.error.errorCode === 'error.auth.organization.enterpriseLoginRequired'
+    ? detail.error : undefined
+  const enterpriseLoginSlug = enterpriseLoginError
+    ? (enterpriseLoginError.data as { organizationSlug?: unknown } | undefined)?.organizationSlug
+    : undefined
+  const enterpriseLoginReturnTo = typeof window === 'undefined' ? '' : window.location.pathname + window.location.search
+  const enterpriseLoginHref = withBasePath(`/login?${new URLSearchParams({
+    ...(typeof enterpriseLoginSlug === 'string' && enterpriseLoginSlug ? { organization: enterpriseLoginSlug } : {}),
+    ...(enterpriseLoginReturnTo ? { returnTo: enterpriseLoginReturnTo } : {}),
+  }).toString()}`)
   const organization = detail.error ? undefined : detail.data
+  useEffect(() => {
+    if (!detail.error || enterpriseLoginError) return
+    handleApiError(detail.error)
+  }, [detail.error, enterpriseLoginError])
+  const organizationStatus = organization?.status === 'ACTIVE' ? t('organizations.statusActive')
+    : organization?.status === 'ARCHIVED' ? t('organizations.statusArchived') : organization?.status
   const permissions = organization?.permissions
   const canViewLogin = permissions?.canViewLoginConnections === true
   const canViewDirectory = permissions?.canViewDirectoryConnections === true
@@ -293,31 +320,26 @@ function OrganizationDetailPage({ viewerId, organizationId, search }: Organizati
   const canViewEmployees = permissions?.canViewMembers === true || permissions?.canManageLoginConnections === true
   const canManageEnrollment = organization?.roles?.includes('ORG_OWNER') === true
   const visibleSections = organizationSections.filter((item) => item.value === 'identity'
-    ? canViewIdentity
-    : item.value === 'namespace-enrollment' ? canManageEnrollment : permissions?.canViewMembers === true)
-  const overviewSections = visibleSections.filter(({ value }) => value !== 'namespace-enrollment')
+    ? canViewIdentity : permissions?.canViewMembers === true)
   const showFeishuHistory = view === 'feishu-history'
+  const showDirectoryOnly = view === 'directory' || showFeishuHistory || view === 'entitlements'
+  const directoryNavActive = section === 'identity' && showDirectoryOnly
   const showDomains = view === 'domains' || (!view && canManageDomains && !canViewLogin && !canViewDirectory)
   const canViewSection = section === 'identity'
-    ? showDomains ? canManageDomains : view === 'login' ? canViewLogin : view === 'first-login' ? canPreauthorize : view ? canViewDirectory : canViewIdentity
+    ? showDomains ? canManageDomains : view === 'login' ? canViewLogin : view === 'first-login' ? canPreauthorize
+      : view ? canViewDirectory || canManageEnrollment : canViewIdentity
     : section === 'employees' ? canViewEmployees : visibleSections.some((item) => item.value === section)
   const loginConnections = useRef<HTMLDivElement>(null)
   const directorySources = useRef<HTMLDivElement>(null)
   const domains = useRef<HTMLDivElement>(null)
-  const enrollment = useRef<HTMLDivElement>(null)
   const overviewTab = useRef<HTMLAnchorElement>(null)
   const previousSection = useRef(section)
 
   useEffect(() => {
     if (!section && previousSection.current) overviewTab.current?.focus({ preventScroll: true })
     previousSection.current = section
-    if (section === 'namespace-enrollment' && canViewSection) {
-      const heading = enrollment.current?.querySelector('h2')
-      heading?.scrollIntoView?.({ block: 'start' })
-      heading?.focus({ preventScroll: true })
-    }
     if (section !== 'identity' || !view || !canViewSection || mappingId || sourceId) return
-    const target = view === 'domains' ? domains.current : view === 'login' ? loginConnections.current : directorySources.current
+    const target = view === 'domains' ? domains.current : view === 'login' || view === 'first-login' ? loginConnections.current : directorySources.current
     const selector = view === 'first-login' ? '[data-organization-first-login-heading]'
       : view === 'entitlements' ? '#namespace-entitlements-heading' : 'h2'
     const heading = target?.querySelector<HTMLElement>(selector)
@@ -335,13 +357,61 @@ function OrganizationDetailPage({ viewerId, organizationId, search }: Organizati
           <ArrowLeft className="size-4" aria-hidden="true" />
           {t('organizations.title')}
         </Link>
-        <DashboardPageHeader
-          title={organization?.displayName || organization?.slug || t('organizationConnections.view')}
-          subtitle={organization?.slug !== organization?.displayName ? organization?.slug : undefined}
-        />
+        {organization ? (
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-primary text-lg font-semibold text-primary-foreground" aria-hidden="true">
+                {organizationInitial(organization.displayName || organization.slug)}
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="break-words text-2xl font-semibold tracking-tight text-foreground">
+                    {organization.displayName || organization.slug || t('organizationConnections.view')}
+                  </h1>
+                  <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                    {t('organizations.enterpriseOrganization')}
+                  </span>
+                  {organizationStatus ? (
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                      {organizationStatus}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                  {organization.slug && organization.slug !== organization.displayName ? <span>{organization.slug}</span> : null}
+                  {organization.roles?.length ? (
+                    <span>{t('organizations.yourRole')}: {organization.roles.map((role) => t(`organizations.roles.${role}`, { defaultValue: role })).join(' / ')}</span>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <DashboardPageHeader title={t('organizationConnections.view')} />
+        )}
       </div>
       {detail.isPending ? <p role="status" className="text-sm text-muted-foreground">{t('organizations.loading')}</p> : null}
-      {detail.error ? (
+      {enterpriseLoginError ? (
+        <Card className="flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center">
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-300" aria-hidden="true">
+            <ShieldAlert className="size-5" />
+          </span>
+          <div className="min-w-0 flex-1 space-y-1">
+            <h2 className="text-base font-semibold text-foreground">{t('organizations.enterpriseLoginRequiredTitle')}</h2>
+            <p role="alert" className="text-sm text-muted-foreground">
+              {t('organizations.enterpriseLoginRequiredDescription', {
+                organization: typeof enterpriseLoginSlug === 'string' && enterpriseLoginSlug ? enterpriseLoginSlug : organizationId,
+              })}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <a href={enterpriseLoginHref} className={buttonVariants({ size: 'sm' })}>{t('organizations.enterpriseLoginAction')}</a>
+            <Link to="/dashboard/organizations" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              {t('organizations.enterpriseLoginBack')}
+            </Link>
+          </div>
+        </Card>
+      ) : detail.error ? (
         <Card className="flex flex-wrap items-center gap-3 p-4">
           <p role="alert" className="min-w-0 break-words text-sm text-destructive">{detail.error.message}</p>
           <Button size="sm" variant="outline" onClick={() => void detail.refetch()}>{t('organizations.retry')}</Button>
@@ -357,10 +427,17 @@ function OrganizationDetailPage({ viewerId, organizationId, search }: Organizati
             {visibleSections.map((item) => (
               <Link key={item.value} to={organizationRoute} params={{ organizationId }}
                 search={{ section: item.value }} activeOptions={{ exact: true }}
-                aria-current={section === item.value ? 'page' : undefined} className={navClass}>
+                aria-current={section === item.value && !directoryNavActive ? 'page' : undefined} className={navClass}>
                 {t(item.label)}
               </Link>
             ))}
+            {canViewDirectory || canManageEnrollment ? (
+              <Link to={organizationRoute} params={{ organizationId }}
+                search={{ section: 'identity', view: 'directory' }} activeOptions={{ exact: true }}
+                aria-current={directoryNavActive ? 'page' : undefined} className={navClass}>
+                {t('organizations.directorySync')}
+              </Link>
+            ) : null}
           </nav>
           {section && !canViewSection ? (
             <p role="status" className="text-sm text-muted-foreground">{t('organizations.noSectionAccess')}</p>
@@ -369,32 +446,11 @@ function OrganizationDetailPage({ viewerId, organizationId, search }: Organizati
             <OrganizationOnboardingOverview viewerId={viewerId} organizationId={organizationId} permissions={permissions}
               canManageEnrollment={canManageEnrollment} />
           ) : null}
-          {!section && overviewSections.length > 0 ? (
-            <Card>
-              <ul className="divide-y divide-border">
-                {overviewSections.map(({ value, label, icon: Icon }) => (
-                  <li key={value}>
-                    <Link to={organizationRoute} params={{ organizationId }} search={{ section: value }}
-                      className="flex min-h-12 items-center gap-3 rounded-md px-4 py-2 text-sm font-medium hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5">
-                      <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                      <span className="min-w-0 flex-1 break-words">{t(label)}</span>
-                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          ) : null}
           {!section && visibleSections.length === 0 ? (
             <p role="status" className="text-sm text-muted-foreground">{t('organizations.noSectionAccess')}</p>
           ) : null}
           {canViewSection && section === 'members' ? (
             <OrganizationMembers viewerId={viewerId} organizationId={organizationId} organization={organization} page={page ?? 0} />
-          ) : null}
-          {canViewSection && section === 'namespace-enrollment' ? (
-            <div ref={enrollment}>
-              <NamespaceEnrollment actorId={viewerId} organizationId={organizationId} />
-            </div>
           ) : null}
           {canViewSection && section === 'employees' ? (
             <OrganizationDirectoryEmployees viewerId={viewerId} organizationId={organizationId}
@@ -423,26 +479,57 @@ function OrganizationDetailPage({ viewerId, organizationId, search }: Organizati
           ) : null}
           {canViewSection && section === 'identity' && !mappingId && !showDomains ? (
             <div className="space-y-8">
-              {!showFeishuHistory && canViewLogin ? (
-                <div ref={loginConnections} className="scroll-mt-24">
-                  <OrganizationLoginConnections key={JSON.stringify([search.samlConnection, search.samlPage, search.gatewayConnection, search.gatewayPage])} viewerId={viewerId} organizationId={organizationId}
+              {!showDirectoryOnly ? (
+                <OrganizationLoginPolicyCard viewerId={viewerId} organizationId={organizationId} organizationSlug={organization.slug} />
+              ) : null}
+              {!showDirectoryOnly ? (
+                <OrganizationSetupLinksPanel
+                  organizationId={organizationId}
+                  canManage={permissions?.canManageLoginConnections === true}
+                  canManageSecrets={permissions?.canRotateLoginSecrets === true}
+                />
+              ) : null}
+              {!showDirectoryOnly && (canViewLogin || canPreauthorize) ? (
+                <div ref={loginConnections} className="scroll-mt-24 space-y-8">
+                  {canViewLogin ? <OrganizationLoginConnections key={JSON.stringify([search.samlConnection, search.samlPage, search.gatewayConnection, search.gatewayPage])} viewerId={viewerId} organizationId={organizationId}
                     samlConnection={search.samlConnection} samlPage={search.samlPage} samlTrial={search.samlTrial}
                     gatewayConnection={search.gatewayConnection} gatewayPage={search.gatewayPage} gatewayTrial={search.gatewayTrial}
                     canManage={permissions?.canManageLoginConnections === true}
                     canViewAudit={permissions?.canViewAudit === true}
                     canConfigureDirectory={canViewDirectory && permissions?.canManageDirectoryConnections === true}
-                    canWriteSecret={permissions?.canRotateLoginSecrets === true} />
+                    canWriteSecret={permissions?.canRotateLoginSecrets === true} /> : null}
+                  {canPreauthorize ? (
+                    <details open={view === 'first-login'} className="rounded-lg border border-border bg-card p-4">
+                      <summary className="cursor-pointer text-base font-semibold">{t('oidcPreauthorizations.title')}</summary>
+                      <div className="mt-4">
+                        <OrganizationOidcPreauthorizations viewerId={viewerId} organizationId={organizationId} embedded />
+                      </div>
+                    </details>
+                  ) : null}
                 </div>
               ) : null}
-              {canViewDirectory ? (
+              {(canViewDirectory || canManageEnrollment) && showDirectoryOnly ? (
                 <div ref={directorySources} className="scroll-mt-24">
                   <OrganizationDirectoryWorkspace viewerId={viewerId} organizationId={organizationId}
                     organizationName={organization.displayName || organization.slug}
                     canManage={permissions?.canManageDirectoryConnections === true}
-                    canPreauthorize={canPreauthorize}
                     canRotateSecret={permissions?.canRotateDirectorySecrets === true}
+                    canManageEnrollment={canManageEnrollment}
+                    subview={view === 'entitlements' ? 'entitlements' : 'sources'}
                     view={showFeishuHistory ? 'runs' : 'sources'}
                     targetSourceId={sourceId}
+                    sourcesLink={
+                      <Link to={organizationRoute} params={{ organizationId }} search={{ section: 'identity', view: 'directory' }}
+                        aria-current={view !== 'entitlements' && !showFeishuHistory ? 'page' : undefined} className={navClass}>
+                        {t('organizationDirectoryWorkspace.sourcesTitle')}
+                      </Link>
+                    }
+                    entitlementsLink={
+                      <Link to={organizationRoute} params={{ organizationId }} search={{ section: 'identity', view: 'entitlements' }}
+                        aria-current={view === 'entitlements' ? 'page' : undefined} className={navClass}>
+                        {t('namespaceEntitlements.title')}
+                      </Link>
+                    }
                     historyLink={(id) =>
                       <Link to={organizationRoute} params={{ organizationId }} search={{ section: 'identity', view: 'feishu-history', sourceId: id }}
                         className={buttonVariants({ variant: 'ghost', size: 'sm' })}>

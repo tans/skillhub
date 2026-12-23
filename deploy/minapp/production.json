@@ -4,22 +4,11 @@
     "https://jie-skills.minapp.xin"
   ],
   "web": {
-    "source_revision": "83e9be68f8b52ad1b7b3535cedb2eaa1dff6b14b",
+    "source_revision": "7edab948169a31aa6ea9896ffa03f4c6936de918",
     "image": "skillhub-minapp-web:production",
-    "image_id": "sha256:ab4df325e7ad75732877f57e211d46597c1e22061d27a7e2891de9c5df326e6c",
-    "verified_at": "2026-12-22T02:21:52+00:00"
+    "image_id": "sha256:4df3dfd23dbcfa9d6f6422b8e6c827633022addc1a2534c8281244a2c314ea47",
+    "verified_at": "2026-12-23T12:12:53+00:00"
   },
   "server_image": "skillhub-minapp-server:83e9be68",
-  "database_and_storage": "existing persistent production volumes",
-  "server_release": {
-    "source_revision": "83e9be68f8b52ad1b7b3535cedb2eaa1dff6b14b",
-    "image": "skillhub-minapp-server:83e9be68",
-    "image_id": "sha256:3a541a341987bf98ff1a7568036fde790477d3c954c8bb79eb21b29f81d11292",
-    "verified_at": "2026-12-22T08:11:58+00:00",
-    "source_branch": "DEV",
-    "repeatable_migration": "R__jai_0003_api_token_recovery.sql",
-    "token_recovery_key_configured": true,
-    "bulk_token_backfill": false,
-    "multica_import_configured": false
-  }
+  "database_and_storage": "existing persistent production volumes"
 }

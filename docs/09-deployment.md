@@ -287,6 +287,18 @@ Sentinel 配置优先于 Cluster 和单机 `host`/`port`。在 Kubernetes 等 Se
 # 上传 dist/release-bundle 下的三个文件后，回读对象存储内容并比对 release-bundle.json 的 SHA-256
 ```
 
+发布工作流 `publish-images.yml` 会在 release 事件中渲染并上传 `release-bundle-<tag>`
+制品；如果仓库配置了以下 OSS secrets，还会自动上传到 OSS 根目录和 `<tag>/` 目录，并
+逐个回读校验 SHA-256：
+
+- `ALIYUN_OSS_ENDPOINT`（例如 `https://oss-cn-beijing.aliyuncs.com`）
+- `ALIYUN_OSS_BUCKET`
+- `ALIYUN_OSS_ACCESS_KEY_ID`
+- `ALIYUN_OSS_ACCESS_KEY_SECRET`
+
+未配置 secrets 时工作流会保留制品并输出警告，不会把旧文件当作新版本静默发布。本地可用
+`python3 scripts/publish-release-bundle.py --dry-run dist/release-bundle <tag>` 校验渲染结果。
+
 `runtime.sh` 下载后比较 `compose.release.yml` 与 `.env.release.example` 的标记：两者不同时
 直接拒绝启动；标记与固定 `--version` 不一致时同样拒绝。标记缺失或仍是
 `@SKILLHUB_RELEASE_TAG@` 时只告警，表示对象存储仍是无标记的旧版文件，应先发布新三件套。
@@ -353,7 +365,7 @@ docker compose --env-file .env.release -f compose.release.yml up -d --force-recr
 
 按任务查找默认关闭。设置 `SKILLHUB_DISCOVERY_ENABLED=true` 并重启 `server` 后启用 `POST /api/v1/skills/discover`；Web 市场的任务模式还需在构建 Web 时设置 `VITE_SKILLHUB_DISCOVERY_ENABLED=true`。普通关键词搜索不依赖该开关，关闭后按任务查找不可用，已存技能与版本不受影响。
 
-升级前记录服务端镜像摘要、环境配置、Redis 会话命名空间和 Flyway 当前版本，备份数据库并核对恢复流程。Flyway 会执行目标镜像包含的所有待执行迁移。`v0.2.30` 的最后一个迁移是 V139；`v0.2.31` 依次执行 V140–V145（V145 为任务发现示例迁移）。框架升级本身未新增 SQL 迁移。回退服务包时保留数据库、Redis 和对象存储，恢复旧应用配置并核对登录、下载及写入。回退应用不会撤销已执行的迁移。
+升级前记录服务端镜像摘要、环境配置、Redis 会话命名空间和 Flyway 当前版本，备份数据库并核对恢复流程。Flyway 会执行目标镜像包含的所有待执行迁移。`v0.2.30` 的最后一个迁移是 V139；`v0.2.31` 依次执行 V140–V145（V145 为任务发现示例迁移）；`v0.2.32` 依次执行 V146–V156（11 个 SQL 迁移，无 Java 迁移）。回退服务包时保留数据库、Redis 和对象存储，恢复旧应用配置并核对登录、下载及写入。回退应用不会撤销已执行的迁移。
 
 升级验收在隔离环境覆盖了 PostgreSQL 16/17 的新建与旧库迁移。Java 21 服务复用了旧版创建的 Redis 登录会话；切回旧服务包后，同一用户和关键词搜索均返回 HTTP 200。模型验收使用合成任务，覆盖真实网关选取指定候选、超时、无效 JSON、未知和重复候选 ID。
 
@@ -744,6 +756,12 @@ services:
 ```
 
 Helm 设置 `server.directoryPull.profilesSecretName` 指向包含 `directory.yml` 的现有 Secret，按需启用 `server.directoryPull.schedulingEnabled`。原生 Kubernetes 使用同一 Secret 和文件路径，在后端 overlay 中挂载并声明上述导入变量。所有节点使用同一份配置，变更时按来源更新版本并重启后端，核对新预览后才批准。回退前先暂停相应计划并关闭调度。
+
+### 8.1.3 强制企业登录策略与设置链接
+
+强制企业登录由组织管理员在组织「身份与登录」页配置，默认保持可选登录。开启前须有活动企业连接、探测通过且当前修订完成实时试登，并使用本组织企业登录验证当前会话。平台 `SUPER_ADMIN` 可在「组织登录应急暂停」页录入原因执行应急暂停或恢复可选登录。连接激活新修订、暂停、恢复或停用会自动暂停强制策略并回退可选登录，不会自动恢复；回退镜像或恢复数据库前先确认策略状态和审计记录。
+
+临时设置链接只保存令牌 SHA-256 摘要，令牌只能换取一次设置会话，支持域名验证、OIDC 连接草稿与只写密钥、目录只读和预留目录密钥范围；不能激活连接、修改策略、管理成员或读取已有密钥。设置会话沿用共享 HTTP 会话基础设施，生产部署必须保证 Redis 会话命名空间与节点一致。V157 `organization_login_policy`、V158 `organization_setup_link` 和 V159 `organization_setup_link.redeemed_at` 只新增表和列，不改动既有连接、绑定、成员和授权表；回退镜像前先撤销活动设置链接并暂停强制策略，确认旧版本可读取迁移后的表结构，数据库迁移不通过换镜像回滚。
 
 ### 8.2 企业 OIDC 登录试点
 
