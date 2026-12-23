@@ -28,5 +28,6 @@
     "bulk_token_backfill": false,
     "multica_import_configured": false,
     "backup": "/data/skillhub/backups/dev-sync-7edab948-20261223T122735Z"
-  }
+  },
+  "flyway_version": 159
 }
