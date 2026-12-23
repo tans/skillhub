@@ -48,6 +48,16 @@ describe('router', () => {
     expect(childPaths).toContain('/space/$namespace/$slug/compare')
   })
 
+  it('requires a signed-in session for the publishing guide', async () => {
+    vi.mocked(getCurrentUser).mockResolvedValueOnce(null)
+    const beforeLoad = router.routesById['/publish-guide'].options.beforeLoad
+    if (!beforeLoad) throw new Error('Expected a publishing guide guard')
+    const context = { location: { pathname: '/publish-guide', searchStr: '', hash: '' } } as Parameters<typeof beforeLoad>[0]
+    await expect(beforeLoad(context)).rejects.toSatisfy((error: unknown) => (
+      isRedirect(error) && error.options.to === '/login' && JSON.stringify(error.options.search) === JSON.stringify({ returnTo: '/publish-guide' })
+    ))
+  })
+
   it('registers the device authorization route', () => {
     const children = (router.routeTree.children ?? []) as Array<{ fullPath?: string; path?: string }>
     const childPaths = children.map((route) => route.fullPath ?? route.path)

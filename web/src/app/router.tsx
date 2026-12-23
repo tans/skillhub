@@ -303,6 +303,7 @@ const skillsRoute = createRoute({
 const publishGuideRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'publish-guide',
+  beforeLoad: requireAuth,
   component: PublishGuidePage,
 })
 
