@@ -103,8 +103,8 @@ namespace_bundle=$(grep -lF 'market-namespace' "$repo_root"/web/dist/assets/sear
 [[ -n $namespace_bundle ]] || { echo "Built market search is missing the joined-namespace filter." >&2; exit 1; }
 publish_route_bundle=$(grep -lF 'publish-guide' "$repo_root"/web/dist/assets/router-*.js | head -n 1)
 [[ -n $publish_route_bundle ]] || { echo "Built app is missing the public publishing guide route." >&2; exit 1; }
-publish_prompt_bundle=$(grep -lF 'skillhub-publish' "$repo_root"/web/dist/assets/*.js | head -n 1)
-[[ -n $publish_prompt_bundle ]] || { echo "Built app is missing the guest publishing prompt." >&2; exit 1; }
+publish_prompt_bundle=$(grep -lF 'api/v1/tokens/default' "$repo_root"/web/dist/assets/*.js | head -n 1)
+[[ -n $publish_prompt_bundle ]] || { echo "Built app is missing the personal publishing token flow." >&2; exit 1; }
 guide_asset=${guide_bundle##*/}
 namespace_asset=${namespace_bundle##*/}
 publish_prompt_asset=${publish_prompt_bundle##*/}
@@ -117,8 +117,8 @@ curl --fail --silent --show-error "https://skillhub.minapp.xin/assets/$namespace
   || { echo "Live market bundle is missing the joined-namespace filter." >&2; exit 1; }
 curl --fail --silent --show-error "https://skillhub.minapp.xin/publish-guide" --output /dev/null
 curl --fail --silent --show-error "https://skillhub.minapp.xin/assets/$publish_prompt_asset" \
-  | grep -F 'skillhub-publish' >/dev/null \
-  || { echo "Live publishing guide bundle is missing its guest helper instructions." >&2; exit 1; }
+  | grep -F 'api/v1/tokens/default' >/dev/null \
+  || { echo "Live publishing guide bundle is missing its personal token flow." >&2; exit 1; }
 
 python3 - "$repo_root/deploy/minapp/production.json" "$production_dir/deployment.json" "$release_sha" "$image_tag" "$new_image_id" <<'PY'
 import json
