@@ -32,7 +32,7 @@
 | 路线 | 下游约定 | 同步时怎么核对 |
 | --- | --- | --- |
 | `skicli` 是默认客户端，官网 Agent 指南随之适配 | 官方使用仓库内的 `skillhub` CLI。Jai 默认安装独立维护的 [`tans/skicli`](https://github.com/tans/skicli)，面向 `skillhub.minapp.xin`，保留 `SKICLI_*` 环境变量。已发布的 `skicli@0.2.0` 使用 `~/.skicli/` 保存用户状态，技能目录仍使用 `.skillcli/metadata.json`。匿名 `/registry/skill.md` 由 `web/src/docs/skill.md.template` 构建生成；内置 `skillhub-cli` Skill 的 `SKILL.md` 与该模板保持一致，版本为 2.0.3。`Dockerfile.web` 必须同步复制模板，因为基础镜像启动脚本会从该模板生成公开指南；发布验收逐字比较公网响应与本次构建指南。中英文快速开始、CLI 指南和 FAQ 使用 `skicli` 命令。详见[下游交付说明](docs/skicli-downstream-rollout.md)和 [PR #1](https://github.com/tans/skillhub/pull/1)。 | 保留默认客户端和现有 REST、包格式及 ClawHub 兼容。上游指南、内置 Skill 或 CLI 文档变更时，逐项对照客户端名称、npm 包、默认地址、环境变量、用户状态路径、安装元数据路径和实际命令，再决定保留或采用上游内容。确认镜像同时包含构建指南与模板，且公网响应匹配构建文件；核对实际发布版本与打包产物后更新所有副本和本条记录。 |
-| Jai 统一登录 | 2026-12-17 接入 Authentik。两个生产域名共用官方 Spring OIDC 客户端 `jai`，按当前域名回调，保留本地密码登录。已有账号通过 `/settings/accounts` 双方确认合并，不按同名、邮箱自动关联。 | 保留。核对 `AuthMethodCatalog`、`CustomOidcUserService` 和账号合并策略，验证两个域名的授权跳转及原登录。重新部署 server 时必须使用生产 `compose.server.yml` 加载私有 `.jai.env`。勿在仓库保存凭据。 |
+| Jai 统一登录 | 2026-12-17 接入 Authentik。两个生产域名共用官方 Spring OIDC 客户端 `jai`，按当前域名回调，保留本地密码登录。已有账号通过 `/settings/accounts` 双方确认合并，不按同名、邮箱自动关联。 OneAuth 经独立入口验证邮箱签名断言，使用独立供应商标识和同一准入、账号状态与会话流程。| 保留。核对 `AuthMethodCatalog`、`CustomOidcUserService` 和账号合并策略，验证两个域名的授权跳转及原登录。重新部署 server 时必须使用生产 `compose.server.yml` 加载私有 `.jai.env`。勿在仓库保存凭据。 核对 [OneAuth 部署配置](deploy/minapp/README.md#oneauth-邮箱登录)、两域名回调、Redis 一次性状态及代理日志脱敏。 |
 | Minapp 独立部署 | `deploy/minapp` 维护站点专用 Compose 覆盖、备份与回退、Web 镜像覆盖，以及与旧后端搭配时的站点展示配置。详见[部署手册](deploy/minapp/README.md)和[管理后台发布说明](deploy/minapp/ADMIN.md)。 | 保留站点部署约定。旧后端兼容开关随实际部署版本重估，确认接口可用后可移除。源码同步、镜像发布和数据库升级分别核验。 |
 
 ## 迁移、发布与研究
