@@ -4,30 +4,11 @@
     "https://jie-skills.minapp.xin"
   ],
   "web": {
-    "source_revision": "f96efb4ef5122e6fbf6d17aa4579bcbbbcc79eb5",
+    "source_revision": "c04b4f5caedc2697f34fab79cfe3e5cb344f0a54",
     "image": "skillhub-minapp-web:production",
-    "image_id": "sha256:52a4cffff2406f530ca1122653800e259de6c9f3e4e0b56e79ca53ac2d42853b",
-    "verified_at": "2026-12-23T12:41:33+00:00"
+    "image_id": "sha256:b3828fe67003d05fd60d66ec31b6282cd9f3cbb479c98fdc569950a68f58dc58",
+    "verified_at": "2026-12-25T06:01:31+00:00"
   },
   "server_image": "skillhub-minapp-server:7edab948",
-  "database_and_storage": "existing persistent production volumes",
-  "server_release": {
-    "source_revision": "7edab948169a31aa6ea9896ffa03f4c6936de918",
-    "image": "skillhub-minapp-server:7edab948",
-    "image_id": "sha256:cb8f19811fa0f9d0baea411864df2eb310c5f126f255650b13dc78154c4928d4",
-    "verified_at": "2026-12-23T12:36:00+00:00",
-    "source_branch": "DEV",
-    "flyway_version": 159,
-    "migrations": [
-      "V156__github_source_auto_publish_trust.sql",
-      "V157__organization_login_policy.sql",
-      "V158__organization_setup_links.sql",
-      "V159__organization_setup_link_single_use.sql"
-    ],
-    "token_recovery_key_configured": true,
-    "bulk_token_backfill": false,
-    "multica_import_configured": false,
-    "backup": "/data/skillhub/backups/dev-sync-7edab948-20261223T122735Z"
-  },
-  "flyway_version": 159
+  "database_and_storage": "existing persistent production volumes"
 }
