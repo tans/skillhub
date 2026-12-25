@@ -9,6 +9,27 @@
     "image_id": "sha256:b3828fe67003d05fd60d66ec31b6282cd9f3cbb479c98fdc569950a68f58dc58",
     "verified_at": "2026-12-25T06:01:31+00:00"
   },
-  "server_image": "skillhub-minapp-server:7edab948",
-  "database_and_storage": "existing persistent production volumes"
+  "server_image": "skillhub-minapp-server:ef55ff1a",
+  "database_and_storage": "existing persistent production volumes",
+  "server_release": {
+    "source_revision": "ef55ff1a305abef720e06161454675d747a5bece",
+    "image": "skillhub-minapp-server:ef55ff1a",
+    "image_id": "sha256:4bef2363b14dda68b9e4e8c8b91a849a449a871992d3189906deb944b013b5ad",
+    "verified_at": "2026-12-25T06:08:17+00:00",
+    "source_branch": "DEV",
+    "flyway_version": 159,
+    "migrations": [],
+    "token_recovery_key_configured": true,
+    "bulk_token_backfill": false,
+    "multica_import_configured": false,
+    "backup": "/data/skillhub/backups/oneauth-20261225T055919Z",
+    "previous_image": "skillhub-minapp-server:7edab948",
+    "oneauth": {
+      "enabled": true,
+      "public_redirects_verified": true,
+      "invalid_callback_rejected": true,
+      "live_email_login_verified": false
+    }
+  },
+  "flyway_version": 159
 }
