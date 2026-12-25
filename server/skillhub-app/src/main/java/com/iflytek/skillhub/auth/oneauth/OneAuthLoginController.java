@@ -29,7 +29,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 @ConditionalOnProperty(name = "skillhub.oneauth.enabled", havingValue = "true")
 public class OneAuthLoginController {
     public static final String PROVIDER = "oneauth";
-    public static final String START_PATH = "/oauth2/authorization/oneauth";
+    public static final String START_PATH = "/oauth2/authorization/oneauth/start";
     private static final String CALLBACK_PATH = "/login/oauth2/oneauth";
     private static final Pattern STATE = Pattern.compile("[A-Za-z0-9_-]{43}");
     private static final SecureRandom RANDOM = new SecureRandom();
