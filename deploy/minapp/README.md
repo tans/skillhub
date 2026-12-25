@@ -23,7 +23,7 @@ docker compose -p skillhub --env-file .env.release -f compose.release.yml -f com
 - `SKILLHUB_ONEAUTH_ORIGINS=https://skillhub.minapp.xin,https://jie-skills.minapp.xin`
 - `SKILLHUB_ONEAUTH_PUBLIC_KEY` 使用从 OneAuth `/public-key.pem` 获取并核实的 Ed25519 SPKI 公钥，仅填 PEM 内的 Base64 正文。OneAuth 换钥后更新该配置并重建 server。
 
-登录入口为 `/oauth2/authorization/oneauth`，回调为 `/login/oauth2/oneauth`。代理传递原 HTTPS 域名并对回调禁用访问日志及错误日志。回调按签发方、签名、有效期及完整目标地址验签，Redis 原子消费绑定原会话的短期状态。SkillHub 以 `oneauth` 和已验证邮箱作为外部身份，已有账号通过设置页手动合并。停用时设置 `SKILLHUB_ONEAUTH_ENABLED=false` 并重建 server。
+登录入口为 `/oauth2/authorization/oneauth/start`，回调为 `/login/oauth2/oneauth`。代理传递原 HTTPS 域名并对回调禁用访问日志及错误日志。回调按签发方、签名、有效期及完整目标地址验签，Redis 原子消费绑定原会话的短期状态。SkillHub 以 `oneauth` 和已验证邮箱作为外部身份，已有账号通过设置页手动合并。停用时设置 `SKILLHUB_ONEAUTH_ENABLED=false` 并重建 server。
 
 ## 已运行环境
 
