@@ -18,7 +18,7 @@ const authMethodsFixture = vi.hoisted(() => ({
   organization: undefined as string | undefined,
   getMe: vi.fn(),
   logout: vi.fn(),
-  methods: [] as Array<{ id: string, methodType: string }>,
+  methods: [] as Array<{ id: string, methodType: string, provider?: string, actionUrl?: string, displayName?: string }>,
   bootstrapEnabled: false,
   enterpriseEnabled: false,
   ldapEnabled: false,
@@ -210,6 +210,35 @@ describe('LoginPage', () => {
     expect(html).toContain('login.submit')
     expect(html).not.toContain('login.tabEnterprise')
     expect(html).toContain('login.register')
+  })
+
+  it('shows just OneAuth for public login even when password and JAI are advertised', () => {
+    authMethodsFixture.methods = [
+      { id: 'local-password', methodType: 'PASSWORD', provider: 'local' },
+      { id: 'oauth-jai', methodType: 'OAUTH_REDIRECT', provider: 'jai', actionUrl: '/oauth2/authorization/jai' },
+      { id: 'oauth-oneauth', methodType: 'OAUTH_REDIRECT', provider: 'oneauth', displayName: 'OneAuth', actionUrl: '/oauth2/authorization/oneauth/start?returnTo=%2Fdashboard%2Fpublish' },
+    ]
+    authMethodsFixture.enterpriseEnabled = true
+    authMethodsFixture.returnTo = '/dashboard/publish'
+    render(<LoginPage />)
+
+    expect(screen.getByRole('link', { name: 'loginButton.loginWith' }).getAttribute('href')).toBe('/oauth2/authorization/oneauth/start?returnTo=%2Fdashboard%2Fpublish')
+    expect(screen.queryByLabelText('login.username')).toBeNull()
+    expect(screen.queryByText('login.register')).toBeNull()
+    expect(screen.queryByText('organization discovery')).toBeNull()
+    expect(screen.queryByText('login.otherMethods')).toBeNull()
+  })
+
+  it('keeps explicit organization sign-in recovery available with OneAuth enabled', () => {
+    authMethodsFixture.methods = [
+      { id: 'oauth-oneauth', methodType: 'OAUTH_REDIRECT', provider: 'oneauth', displayName: 'OneAuth', actionUrl: '/oauth2/authorization/oneauth/start' },
+    ]
+    authMethodsFixture.enterpriseEnabled = true
+    authMethodsFixture.enterpriseError = 'unavailable'
+    authMethodsFixture.getMe.mockResolvedValue(null)
+    render(<LoginPage />)
+    expect(screen.getByRole('alert').textContent).toBe('login.enterpriseSignInUnavailable')
+    expect(screen.queryByRole('link', { name: 'loginButton.loginWith' })).toBeNull()
   })
 
   it('renders a complete Korean agreement with working policy links', async () => {
