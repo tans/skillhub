@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { ApiError } from '@/api/client'
 import { AuthShell } from '@/features/auth/auth-shell'
 import { AuthMethodButtonList } from '@/features/auth/login-button'
+import { findOneAuthEntry } from '@/features/auth/oneauth-entry'
+import { OneAuthLoginEntry } from '@/features/auth/oneauth-login-entry'
 import { useAuthMethods } from '@/features/auth/use-auth-methods'
 import { useLocalAuthCapabilities } from '@/features/auth/use-local-auth-capabilities'
 import { useLocalRegister } from '@/features/auth/use-local-auth'
@@ -170,6 +172,12 @@ export function RegisterPage() {
       setFieldErrors(nextApiFieldErrors ?? {})
       setFormError(nextFormError ?? null)
     }
+  }
+
+  const oneAuth = findOneAuthEntry(authMethods)
+  if (oneAuth) return <OneAuthLoginEntry method={oneAuth} />
+  if (authMethodsLoading && !authMethods) {
+    return <AuthShell><p role="status" className="text-sm text-muted-foreground">{t('common.loading')}</p></AuthShell>
   }
 
   return (

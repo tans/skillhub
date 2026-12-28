@@ -3,6 +3,7 @@ import { Outlet, Link, useRouterState } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { Menu, X } from 'lucide-react'
 import { useAuth } from '@/features/auth/use-auth'
+import { PrimaryLoginLink } from '@/features/auth/oneauth-login-entry'
 import { useSitePresentation } from '@/shared/hooks/use-site-presentation'
 import { presentationItemVisible, presentationLinkUrl } from '@/shared/lib/presentation-content'
 import { presentationText } from '@/shared/hooks/use-site-presentation'
@@ -183,12 +184,7 @@ export function Layout() {
           {isLoading ? null : user ? (
             <UserMenu user={user} />
           ) : !isAuthEntryRoute ? (
-            <Link data-analytics-id="auth.login.open"
-              to="/login"
-              className="hover:opacity-80 transition-opacity"
-            >
-              {t('nav.login')}
-            </Link>
+            <PrimaryLoginLink />
           ) : null}
         </div>
         </div>

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 const authMethodsFixture = vi.hoisted(() => ({
-  methods: [] as Array<{ id: string, methodType: string }>,
+  methods: [] as Array<{ id: string, methodType: string, provider?: string, actionUrl?: string, displayName?: string }>,
   isLoading: false,
   registrationAvailable: true,
 }))
@@ -97,6 +97,18 @@ describe('RegisterPage', () => {
     expect(html).toContain('register.oauthHint')
     expect(html).toContain('OAuth buttons')
     authMethodsFixture.methods = []
+  })
+
+  it('removes the local registration form when OneAuth is advertised', () => {
+    authMethodsFixture.methods = [
+      { id: 'oauth-oneauth', methodType: 'OAUTH_REDIRECT', provider: 'oneauth', displayName: 'OneAuth', actionUrl: '/oauth2/authorization/oneauth/start' },
+    ]
+    try {
+      const html = renderToStaticMarkup(<RegisterPage />)
+      expect(html).toContain('href="/oauth2/authorization/oneauth/start"')
+      expect(html).not.toContain('register.submit')
+      expect(html).not.toContain('OAuth buttons')
+    } finally { authMethodsFixture.methods = [] }
   })
 
   it('hides local registration when disabled', () => {

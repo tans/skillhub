@@ -6,6 +6,8 @@ import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react'
 import { authApi, getEnterpriseCasRuntimeConfig, getEnterpriseLdapRuntimeConfig, getEnterpriseOidcRuntimeConfig, getEnterpriseSamlRuntimeConfig, getEnterpriseGatewayRuntimeConfig, getSessionBootstrapRuntimeConfig } from '@/api/client'
 import { AuthShell } from '@/features/auth/auth-shell'
 import { AuthMethodButtonList } from '@/features/auth/login-button'
+import { findOneAuthEntry } from '@/features/auth/oneauth-entry'
+import { OneAuthLoginEntry } from '@/features/auth/oneauth-login-entry'
 import { SessionBootstrapEntry } from '@/features/auth/session-bootstrap-entry'
 import { EnterpriseLoginEntry } from '@/features/auth/enterprise-login-entry'
 import { clearEnterpriseLoginRecovery, getEnterpriseLoginRecovery, validateEnterpriseReturnTo, type LoginSearch } from '@/features/auth/enterprise-login-recovery'
@@ -142,6 +144,16 @@ function LoginEntry({ search }: { search: LoginSearch }) {
       await navigate({ to: returnTo })
     } catch {
       // mutation state drives the error UI
+    }
+  }
+
+  // The public Minapp entry chooses OneAuth when advertised. Do not bypass a
+  // specific organization invitation/recovery or its required enterprise policy.
+  if (!organizationFirst) {
+    const oneAuth = findOneAuthEntry(authMethods)
+    if (oneAuth) return <OneAuthLoginEntry method={oneAuth} disabledMessage={disabledMessage} />
+    if (authMethodsLoading && !authMethods) {
+      return <AuthShell><p role="status" className="text-sm text-muted-foreground">{t('common.loading')}</p></AuthShell>
     }
   }
 
