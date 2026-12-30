@@ -2,6 +2,7 @@ services:
   server:
     mem_limit: 1024m
     environment:
+      SKILLHUB_BUILTIN_SKILLS_ENABLED: "false"
       JAVA_TOOL_OPTIONS: -Xms128m -Xmx512m -XX:MaxMetaspaceSize=256m
   skill-scanner:
     mem_limit: 768m

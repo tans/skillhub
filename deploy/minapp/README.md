@@ -15,6 +15,10 @@ docker compose -p skillhub --env-file .env.release -f compose.release.yml -f com
 
 后端覆盖文件从私有 `.jai.env` 加载 Spring OIDC 客户端。备份私有配置时包含此文件、两个镜像覆盖文件和旧手册列出的配置。登录、合并与升级核对见 [Jai 定制清单](../../jai-custom.md)。当前镜像以 [production.json](production.json) 为准。
 
+### 本站关闭系统预装
+
+新装和升级均保留本站的 `compose.host.yml`，并在私有 `.env.release` 显式设置 `SKILLHUB_BUILTIN_SKILLS_ENABLED=false`。站点覆盖文件也将此项固定为 `false`，避免套用通用交付配置时恢复启动导入。每次后端发布前核对完整 Compose 渲染结果中的 server 开关，发布后核对容器的生效值和启动日志 `Built-in skill startup synchronization is disabled`。此开关只控制启动导入，已有技能的可见状态由管理员通过应用接口管理。
+
 ### OneAuth 邮箱登录
 
 后端默认关闭 OneAuth。为 server 注入以下配置后重建该容器。
@@ -127,4 +131,4 @@ tar -C /data/skillhub -cf "$backup_dir/private-config.tar" .env.release compose.
 
 两个域名首页 HTTP 200，公开 `/api/v1/skills?limit=1` 均返回相同 JSON，五个常驻容器健康，server 内部 `/actuator/health` 返回 JSON `UP`；数据库统计与存储挂载已核对。公网 `/actuator/health` 返回的是 SPA HTML，不能将其 HTTP 200 当后端健康证据。本次未升级/重建服务，未修改数据，未执行登录、发布或恢复演练。
 
-线上 Compose 中发现 bootstrap 密码硬编码，与私有 env 的设计不一致；发布前应改为 env 引用并按现有管理员账号流程核对初始化状态，禁止提交该配置原件或默认口令。`SKILLHUB_BUILTIN_SKILLS_ENABLED` 当前为 true，与历史清理内置技能的目的可能不一致，调整需核对启动实现，不能假定已禁用。
+线上 Compose 中发现 bootstrap 密码硬编码，与私有 env 的设计不一致；发布前应改为 env 引用并按现有管理员账号流程核对初始化状态，禁止提交该配置原件或默认口令。
