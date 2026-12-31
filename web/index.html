@@ -6,7 +6,7 @@
     <meta name="google" content="notranslate" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ws: wss: http://localhost:* https://localhost:*; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://umami.minapp.xin; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ws: wss: http://localhost:* https://localhost:* https://umami.minapp.xin; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
     />
     <title>SkillHub</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -14,6 +14,25 @@
          isn't blocked on fonts.googleapis.com, which is slow/unreachable on some
          networks (#716). -->
     <link rel="stylesheet" href="/fonts/fonts.css" />
+    <!-- Track only public catalog routes; never transmit account, private-space, or auth URLs. -->
+    <script>
+      window.skillhubAnalyticsFilter = function (_type, payload) {
+        const publicRoutes = new Set(['/', '/skills', '/search', '/github', '/suites', '/featured', '/publish-guide', '/privacy', '/terms']);
+        try {
+          const path = new URL(payload.url, window.location.origin).pathname.replace(/\/$/, '') || '/';
+          if (!publicRoutes.has(path) || payload.name || payload.data) return false;
+          let source = '';
+          if (payload.referrer) {
+            const ref = new URL(payload.referrer, window.location.origin);
+            if (ref.origin !== window.location.origin && /^https?:$/.test(ref.protocol)) source = ref.origin;
+          }
+          return { ...payload, url: path, referrer: source };
+        } catch {
+          return false;
+        }
+      };
+    </script>
+    <script defer src="https://umami.minapp.xin/script.js" data-website-id="0351e11a-8a8b-57e8-a34d-c787c558a9db" data-domains="skillhub.minapp.xin,jie-skills.minapp.xin" data-exclude-search="true" data-exclude-hash="true" data-do-not-track="true" data-performance="false" data-errors="false" data-before-send="skillhubAnalyticsFilter"></script>
   </head>
   <body>
     <!-- translate=no: Chrome auto-translate mutates #root and races React 19 insertBefore. -->
